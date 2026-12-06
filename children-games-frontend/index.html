@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <!-- Resource hints for faster loading -->
-    <link rel="modulepreload" href="/src/main.ts" />
+    <!-- 入口与依赖 chunk 的 modulepreload 由 Vite 构建时自动注入；不要手写指向 .ts 源码的预加载
+         （构建时源码会被内联成 data: 地址，线上每次打开都报一条 MIME 类型错误） -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#667eea" />
-    <meta name="description" content="适合儿童的益智游戏乐园，包含记忆翻牌、接水果、拼图、坦克大战等11款精选游戏，安全有趣，寓教于乐。" />
+    <meta name="description" content="适合儿童的益智游戏乐园，包含记忆翻牌、接水果、拼图、坦克大战等多款精选游戏，安全有趣，寓教于乐。" />
     <meta property="og:title" content="儿童游戏乐园" />
-    <meta property="og:description" content="11款精选益智游戏，安全有趣，寓教于乐。" />
+    <meta property="og:description" content="多款精选益智游戏，安全有趣，寓教于乐。" />
     <meta property="og:type" content="website" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
