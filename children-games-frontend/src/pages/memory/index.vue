@@ -21,6 +21,10 @@
       :style="{
         gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
         gridTemplateRows: `repeat(${Math.ceil(totalCards / gridSize)}, 1fr)`,
+        // 行列比供 CSS 把卡面限制在约 1:1.28 的竖版牌面比例：
+        // 窄屏限制棋盘高度（不被拉成细长条），宽屏限制棋盘宽度（不被拉成横条）
+        '--rows-over-cols': String(Math.ceil(totalCards / gridSize) / gridSize),
+        '--cols-over-rows': String(gridSize / Math.ceil(totalCards / gridSize)),
       }"
     >
       <div
@@ -29,7 +33,7 @@
         class="card"
         :class="{ flipped: card.flipped || card.matched, matched: card.matched }"
         :style="{ animationDelay: `${index * 0.05}s` }"
-        @click="flipCard(index)"
+        @click="onFlip(index)"
       >
         <div class="card-inner">
           <div class="card-front">
@@ -76,9 +80,10 @@ import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
-import { onMounted } from 'vue';
+import { onMounted, watch } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
+import { haptic } from '@/utils/haptics';
 
 const router = useRouter();
 
@@ -113,6 +118,19 @@ const quitGame = () => {
   router.back();
 };
 
+// 触感：翻牌轻震；配对成功（已配对张数 +2）成功震
+const onFlip = (index: number) => {
+  flipCard(index);
+  haptic('light');
+};
+
+watch(
+  () => cards.value.filter((c) => c.matched).length,
+  (now, before) => {
+    if (now > (before ?? 0)) haptic('success');
+  }
+);
+
 // 游戏内一键切 3D（进度/关卡在同一存档上无缝衔接）
 const go3d = () => {
   setGameMode('memory', '3d');
@@ -133,6 +151,8 @@ onMounted(() => {
 <style scoped>
 .memory-game {
   height: 100vh;
+  /* 容器查询单位：卡面尺寸上限按页面实际宽高换算（size：高宽两个方向都要查） */
+  container-type: size;
   /* 低饱和蓝灰渐变：长时间注视不易视疲劳 */
   background: linear-gradient(180deg, #bcc8de 0%, #97a8c8 100%);
   padding: 20px;
@@ -197,6 +217,13 @@ onMounted(() => {
   transform: scale(0.95);
 }
 
+/*
+ * 高度上限 = 卡宽 × 行数 × 1.28（竖版牌面）+ 内边距与行间距。
+ * 卡面保持在约 1:1.28 的竖版牌面比例：
+ * - 窄屏（高度富余）：按棋盘宽度限制高度，关卡牌少时不再被拉成细长条；
+ * - 宽屏（宽度富余）：按可用高度限制宽度，不再被拉成横条。
+ * 棋盘整体垂直居中；不支持容器查询单位的旧浏览器会忽略两个上限，退回「铺满」布局。
+ */
 .game-board {
   flex: 1;
   min-height: 0;
@@ -204,11 +231,21 @@ onMounted(() => {
   gap: 6px;
   padding: 8px;
   width: 100%;
-  margin: 0 auto;
+  /* 容器查询单位按「内容盒」计算（不含页面 20px 内边距）：cqw 即棋盘可用宽度 */
+  max-height: calc((100cqw - 16px) * var(--rows-over-cols, 1) * 1.28 + 16px);
+  /* 84px ≈ 顶栏高度 + 顶栏下间距 + 棋盘内边距 */
+  max-width: calc((100cqh - 84px) * var(--cols-over-rows, 1) / 1.28 + 16px);
+  margin: auto;
   box-sizing: border-box;
 }
 
 .card {
+  /* 重置 App.vue 全局 .card（白卡：内边距 20px + 下外边距 16px）——泄漏进来会把牌面四周吃掉一圈 */
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 10px;
   perspective: 1000px;
   cursor: pointer;
   animation: cardAppear 0.3s ease backwards;

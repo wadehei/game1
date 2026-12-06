@@ -170,7 +170,6 @@ onUnmounted(() => {
   background: rgba(44, 62, 80, 0.85);
   backdrop-filter: blur(12px);
   border-radius: 16px;
-  padding: 14px 50px;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.1);
 }

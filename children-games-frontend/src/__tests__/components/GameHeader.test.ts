@@ -39,21 +39,26 @@ describe('GameHeader', () => {
     expect(firstValue.text()).toBe('3');
   });
 
-  it('renders sound button with correct icon when not muted', () => {
+  it('renders sound button as on state when not muted', () => {
     const wrapper = mountHeader();
-    expect(wrapper.find('.sound-btn').text()).toBe('🔊');
+    expect(wrapper.find('.sound-btn').attributes('aria-label')).toBe('关闭声音');
+    // 未静音：喇叭 + 两道声波
+    expect(wrapper.findAll('.sound-btn svg path').length).toBe(3);
   });
 
-  it('renders sound button with muted icon when muted', () => {
+  it('renders sound button as off state when muted', () => {
     const wrapper = mountHeader({ muted: true });
-    expect(wrapper.find('.sound-btn').text()).toBe('🔇');
+    expect(wrapper.find('.sound-btn').attributes('aria-label')).toBe('打开声音');
+    // 静音：喇叭 + 叉号
+    expect(wrapper.findAll('.sound-btn svg path').length).toBe(2);
   });
 
   it('renders back button', () => {
     const wrapper = mountHeader();
     const backBtn = wrapper.find('.back-btn');
     expect(backBtn.exists()).toBe(true);
-    expect(backBtn.text()).toBe('←');
+    expect(backBtn.attributes('aria-label')).toBe('返回');
+    expect(backBtn.find('svg').exists()).toBe(true);
   });
 
   it('emits toggleSound when sound button clicked', async () => {
@@ -87,6 +92,14 @@ describe('GameHeader', () => {
     await wrapper.find('.value-clickable').trigger('click');
     expect(wrapper.emitted('selectLevel')).toBeTruthy();
     expect(wrapper.emitted('selectLevel')!.length).toBe(1);
+  });
+
+  it('renders a pause slot for PauseMenu to dock into', () => {
+    const wrapper = mountHeader();
+    const slot = wrapper.find('.header-actions .pause-slot');
+    expect(slot.exists()).toBe(true);
+    // 槽自身不占盒：停靠进来的按钮直接参与右侧按钮排布
+    expect(slot.element.parentElement).toBe(wrapper.find('.header-actions').element);
   });
 
   it('applies custom headerClass', () => {

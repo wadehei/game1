@@ -24,7 +24,7 @@
         class="cell"
         :class="cellClass(idx)"
         :disabled="!!givenCells[idx] || gameEnded || paused"
-        @click="tapCell(idx)"
+        @click="onTapCell(idx)"
       >
         <span v-if="cell" class="cell-emoji">{{ symbols[cell - 1] }}</span>
       </button>
@@ -38,7 +38,7 @@
         class="palette-btn"
         :class="{ done: remainingCount(i + 1) === 0 }"
         :disabled="gameEnded || paused"
-        @click="tapSymbol(i + 1)"
+        @click="onTapSymbol(i + 1)"
       >
         <span class="palette-emoji">{{ sym }}</span>
         <span class="palette-count">{{ remainingCount(i + 1) }}</span>
@@ -88,6 +88,7 @@ import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import { haptic } from '@/utils/haptics';
 
 const router = useRouter();
 const sounds = useGameSounds();
@@ -205,6 +206,22 @@ const checkWin = (): void => {
   if (grid.value.some((v) => !v)) return;
   if (conflicts.value.size > 0) return;
   endGame(true);
+};
+
+// ── 触感：选中轻震、放对成功震、放错警告震（规则不变，只叠一层手感）──
+const onTapCell = (idx: number): void => {
+  const before = selectedCell.value;
+  tapCell(idx);
+  if (selectedCell.value !== before) haptic('light');
+};
+
+const onTapSymbol = (v: number): void => {
+  const idx = selectedCell.value;
+  const before = idx >= 0 ? (grid.value[idx] ?? 0) : 0;
+  const mistakesBefore = mistakes.value;
+  tapSymbol(v);
+  if (mistakes.value > mistakesBefore) haptic('warning');
+  else if (idx >= 0 && (grid.value[idx] ?? 0) !== before) haptic('success');
 };
 
 // ── 计时 ──
@@ -359,14 +376,16 @@ onUnmounted(() => {
   overflow-x: hidden;
 }
 
+/* 盘面组（提示语~符号盘）整体垂直居中，底部留白不再堆在下半屏 */
 .status-bar {
-  margin: 8px 0 12px;
+  margin: auto 0 14px;
+  padding-top: 12px;
 }
 
 .status-text {
   font-size: 16px;
   color: #8a6d3b;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* ── 盘面 ── */
@@ -451,13 +470,16 @@ onUnmounted(() => {
 .symbol-palette {
   display: flex;
   gap: 12px;
-  margin-top: 18px;
+  margin-top: 20px;
+  margin-bottom: auto;
+  padding-bottom: 16px;
 }
 
 .palette-btn {
   position: relative;
-  min-width: 64px;
-  padding: 10px 12px 8px;
+  min-width: 68px;
+  padding: 12px 14px 10px;
+  box-shadow: 0 4px 0 rgba(180, 140, 80, 0.18);
   border: 2px solid #f2e3c9;
   border-radius: 14px;
   background: #fff;
@@ -479,7 +501,7 @@ onUnmounted(() => {
 }
 
 .palette-emoji {
-  font-size: 30px;
+  font-size: 34px;
   line-height: 1.1;
 }
 

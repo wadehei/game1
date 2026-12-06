@@ -20,6 +20,8 @@ export interface GameCatalogItem {
   bgColor: string;
   /** 有 3D 版（首页卡片展示徽章） */
   has3d?: boolean;
+  /** 图标是白色线稿（为彩色底设计）：首页磁贴需用深色底座，放白底上会看不见 */
+  lightIcon?: boolean;
 }
 
 export const games: readonly GameCatalogItem[] = [
@@ -43,21 +45,21 @@ export const games: readonly GameCatalogItem[] = [
     name: '拼图游戏',
     totalLevels: 25,
     icon: iconPuzzleSvg,
-    bgColor: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+    bgColor: 'linear-gradient(135deg, #4facfe 0%, #00bcd4 100%)',
   },
   {
     id: 'tank',
     name: '坦克大战',
     totalLevels: 25,
     icon: iconTankSvg,
-    bgColor: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)',
+    bgColor: 'linear-gradient(135deg, #fa709a 0%, #f7a440 100%)',
   },
   {
     id: 'mole',
     name: '打地鼠',
     totalLevels: 20,
     icon: iconMoleSvg,
-    bgColor: 'linear-gradient(135deg, #a8e063 0%, #56ab2f 100%)',
+    bgColor: 'linear-gradient(135deg, #8bd446 0%, #4e9a26 100%)',
     has3d: true,
   },
   {
@@ -80,6 +82,7 @@ export const games: readonly GameCatalogItem[] = [
     name: '快乐连线',
     totalLevels: 20,
     icon: iconMatchSvg,
+    lightIcon: true,
     bgColor: 'linear-gradient(135deg, #a18cd1 0%, #7c3aed 100%)',
   },
   {
@@ -87,6 +90,7 @@ export const games: readonly GameCatalogItem[] = [
     name: '消消乐',
     totalLevels: 20,
     icon: iconMatch3Svg,
+    lightIcon: true,
     bgColor: 'linear-gradient(135deg, #ff9966 0%, #ff5e62 100%)',
     has3d: true,
   },
@@ -95,13 +99,14 @@ export const games: readonly GameCatalogItem[] = [
     name: '打砖块',
     totalLevels: 20,
     icon: iconBrickSvg,
-    bgColor: 'linear-gradient(135deg, #4D96FF 0%, #6BCB77 100%)',
+    bgColor: 'linear-gradient(135deg, #4D96FF 0%, #4fae5f 100%)',
   },
   {
     id: 'sudoku',
     name: '动物数独',
     totalLevels: 20,
     icon: iconSudokuSvg,
+    lightIcon: true,
     bgColor: 'linear-gradient(135deg, #f6b862 0%, #e8874d 100%)',
   },
   {
@@ -109,6 +114,7 @@ export const games: readonly GameCatalogItem[] = [
     name: '抓娃娃机',
     totalLevels: 20,
     icon: iconClawSvg,
+    lightIcon: true,
     bgColor: 'linear-gradient(135deg, #f66d9b 0%, #c2429c 100%)',
     has3d: true,
   },

@@ -1,5 +1,5 @@
 <template>
-  <div class="math-game">
+  <div ref="pageRef" class="math-game">
     <!-- 游戏头部 -->
     <GameHeader
       :items="engine.headerItems.value"
@@ -84,7 +84,7 @@
         v-for="option in engine.question.value.options"
         :key="option"
         class="option-btn"
-        @click="engine.answerQuestion(option)"
+        @click="answer(option, $event)"
       >
         {{ option }}
       </button>
@@ -122,9 +122,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMathEngine } from '@/composables/useMathEngine';
+import { floatText, shake } from '@/utils/fx';
+import { haptic } from '@/utils/haptics';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
@@ -132,6 +134,32 @@ import PauseMenu from '@/components/PauseMenu.vue';
 
 const router = useRouter();
 const engine = useMathEngine();
+const pageRef = ref<HTMLElement | null>(null);
+
+/**
+ * 答题手感：答对在按钮上方飘「答对啦！」+ 成功震动；
+ * 答错按钮抖一下 + 轻震（引擎本身不惩罚，同一题再试）。
+ */
+const answer = (option: number, e: Event) => {
+  const btn = e.currentTarget as HTMLElement | null;
+  engine.answerQuestion(option);
+  const state = engine.monsterState.value;
+  if (state === 'happy') {
+    haptic('success');
+    const page = pageRef.value;
+    if (btn && page) {
+      const r = btn.getBoundingClientRect();
+      const pr = page.getBoundingClientRect();
+      floatText(page, r.left - pr.left + r.width / 2, r.top - pr.top, '答对啦！', {
+        color: '#ffe66d',
+        size: 24,
+      });
+    }
+  } else if (state === 'shake') {
+    haptic('warning');
+    if (btn) shake(btn);
+  }
+};
 
 onMounted(async () => {
   await engine.onMountedSetup();
@@ -143,15 +171,20 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 纵向 flex + 两端 auto 外边距：题目区整体垂直居中，选项按钮落在拇指位置 */
 .math-game {
   min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   background: linear-gradient(180deg, #43c59e 0%, #2d9d7a 100%);
-  padding: 20px;
+  padding: 20px 20px max(20px, env(safe-area-inset-bottom));
   position: relative;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .math-header {
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(10px);
   border-radius: 16px;
@@ -180,7 +213,7 @@ onUnmounted(() => {
   color: #14513f;
   background: rgba(255, 255, 255, 0.45);
   display: table;
-  margin: 0 auto 10px;
+  margin: auto auto 10px;
   padding: 5px 16px;
   border-radius: 14px;
   font-variant-numeric: tabular-nums;
@@ -327,7 +360,9 @@ onUnmounted(() => {
   justify-content: center;
   gap: 14px;
   max-width: 420px;
-  margin: 0 auto;
+  width: 100%;
+  margin: 0 auto auto;
+  padding-bottom: 6px;
 }
 
 .option-btn {

@@ -77,6 +77,27 @@ html[data-theme='dark'] .home-page .daily-title {
   color: #c8d0de;
 }
 
+/* ── 首页昵称与每日任务文字（各自组件里写死了浅色主题的深色字）── */
+html[data-theme='dark'] .home-page .nickname,
+html[data-theme='dark'] .home-page .task-title {
+  color: #e6eaf2;
+}
+
+html[data-theme='dark'] .home-page .task-desc,
+html[data-theme='dark'] .home-page .task-reward {
+  color: #a8b2c4;
+}
+
+/* ── 首页问候条 ── */
+html[data-theme='dark'] .home-page .greeting {
+  background: #1c2330;
+  box-shadow: none;
+}
+
+html[data-theme='dark'] .home-page .greeting-text {
+  color: #e6eaf2;
+}
+
 /* ── 选角色/个人中心/反馈次级文字 ── */
 html[data-theme='dark'] .profiles-page .p-name,
 html[data-theme='dark'] .user-page .uc-label,

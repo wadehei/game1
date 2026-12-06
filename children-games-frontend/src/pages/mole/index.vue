@@ -15,14 +15,19 @@
       </template>
     </GameHeader>
 
+    <!-- 草地装饰：纯视觉，不拦截点击 -->
+    <div class="meadow" aria-hidden="true">
+      <span v-for="(f, i) in FLORA" :key="i" :style="f.style">{{ f.emoji }}</span>
+    </div>
+
     <!-- 打地鼠 3x3 -->
-    <div class="mole-board">
+    <div ref="boardRef" class="mole-board">
       <div v-for="(hole, index) in holes" :key="index" class="hole">
         <div
           v-if="hole.state !== 'empty'"
           class="critter"
           :class="[hole.kind, hole.state, { tempt: hole.kind === 'bunny' }]"
-          @pointerdown.stop.prevent="whack(index)"
+          @pointerdown.stop.prevent="onWhack($event, index)"
         >
           <span class="critter-face">{{ hole.kind === 'bunny' ? '🐰' : '🐹' }}</span>
           <span v-if="hole.state === 'whacked'" class="hammer">🔨</span>
@@ -64,11 +69,24 @@ import ResultModal from '@/components/ResultModal.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { useMoleGame } from './useMoleGame';
-import { onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
+import { floatText, shake } from '@/utils/fx';
+import { haptic } from '@/utils/haptics';
+import { soundManager } from '@/utils/sound';
 
 const router = useRouter();
+
+// 草地上的花与蝴蝶（纯装饰）
+const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
+  { emoji: '🌼', style: { left: '6%', bottom: '13vh', fontSize: '28px', animationDelay: '0s' } },
+  { emoji: '🌷', style: { left: '20%', bottom: '5vh', fontSize: '26px', animationDelay: '0.7s' } },
+  { emoji: '🦋', style: { left: '33%', bottom: '16vh', fontSize: '26px', animationDelay: '1.1s' } },
+  { emoji: '🌻', style: { left: '50%', bottom: '7vh', fontSize: '34px', animationDelay: '0.4s' } },
+  { emoji: '🌼', style: { left: '70%', bottom: '14vh', fontSize: '26px', animationDelay: '1.6s' } },
+  { emoji: '🌷', style: { left: '85%', bottom: '5vh', fontSize: '30px', animationDelay: '0.9s' } },
+];
 
 // 逻辑层（2D/3D 共用）：生成节奏/命中判定/生命计时/进度上报
 const {
@@ -100,6 +118,45 @@ const quitGame = () => {
   router.back();
 };
 
+// ── 命中手感：飘字 + 震动 + 连击音阶 ──
+const boardRef = ref<HTMLElement | null>(null);
+let combo = 0;
+let lastHitAt = 0;
+
+const onWhack = (e: PointerEvent, index: number) => {
+  const hitsBefore = hits.value;
+  const heartsBefore = hearts.value;
+  const target = e.currentTarget as HTMLElement | null;
+  whack(index);
+
+  if (hits.value > hitsBefore) {
+    // 1.4s 内连续命中算连击，飘字和音阶随连击升级
+    const now = performance.now();
+    combo = now - lastHitAt < 1400 ? combo + 1 : 1;
+    lastHitAt = now;
+    haptic('medium');
+    if (combo >= 2) soundManager.playCombo(combo);
+    const board = boardRef.value;
+    if (target && board) {
+      const r = target.getBoundingClientRect();
+      const br = board.getBoundingClientRect();
+      floatText(
+        board,
+        r.left - br.left + r.width / 2,
+        r.top - br.top + r.height * 0.25,
+        combo >= 2 ? `连击 x${combo}` : '+1',
+        { color: combo >= 3 ? '#ffd166' : '#ffffff', size: combo >= 2 ? 26 : 22 }
+      );
+    }
+  } else if (hearts.value < heartsBefore) {
+    // 打到小兔子：连击清零，重震 + 棋盘抖一下
+    combo = 0;
+    lastHitAt = 0;
+    haptic('warning');
+    shake(boardRef.value, 'strong');
+  }
+};
+
 // 游戏内一键切 3D
 const go3d = () => {
   setGameMode('mole', '3d');
@@ -118,15 +175,66 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 纵向 flex：顶栏在上，棋盘用 auto 外边距垂直居中，下半屏不再空着 */
 .mole-game {
   min-height: 100vh;
-  background: linear-gradient(180deg, #a8e063 0%, #56ab2f 100%);
-  padding: 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #a8e063 0%, #6db83a 100%);
+  /* 底部预留草坡高度，让棋盘居中在「顶栏 ~ 草坡」之间而不是整屏正中 */
+  padding: 16px 20px 24vh;
   position: relative;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+/* 底部草坡 */
+.mole-game::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26vh;
+  background: linear-gradient(180deg, #62b231 0%, #3f8a1f 100%);
+  border-radius: 100% 100% 0 0 / 70px 70px 0 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.meadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.meadow span {
+  position: absolute;
+  line-height: 1;
+  animation: floraSway 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+}
+
+@keyframes floraSway {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meadow span {
+    animation: none;
+  }
+}
+
 .mole-header {
+  position: relative;
+  z-index: 2;
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(10px);
   border-radius: 16px;
@@ -179,11 +287,14 @@ onMounted(() => {
 }
 
 .mole-board {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  max-width: 420px;
-  margin: 0 auto;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
   padding: 16px;
   background: rgba(255, 255, 255, 0.25);
   border-radius: 20px;
@@ -191,7 +302,8 @@ onMounted(() => {
 }
 
 .hole {
-  aspect-ratio: 1;
+  /* 略高于宽：带一点俯视透视的洞口，同时把竖向空间用起来 */
+  aspect-ratio: 1 / 1.25;
   position: relative;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, #3d2817 0%, #5d3a1a 55%, #8b5a2b 100%);
@@ -218,7 +330,7 @@ onMounted(() => {
 }
 
 .critter-face {
-  font-size: clamp(34px, 9vw, 52px);
+  font-size: clamp(38px, 11vw, 60px);
   line-height: 1;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
 }

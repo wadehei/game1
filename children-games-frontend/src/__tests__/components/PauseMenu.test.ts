@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { defineComponent, h, nextTick } from 'vue';
 import { mount } from '@vue/test-utils';
 import PauseMenu from '@/components/PauseMenu.vue';
+import GameHeader from '@/components/GameHeader.vue';
 
 describe('PauseMenu', () => {
   it('renders pause button when show is false and hideButton is false', () => {
@@ -104,6 +106,69 @@ describe('PauseMenu', () => {
     const wrapper = mount(PauseMenu, {
       props: { show: false },
     });
-    expect(wrapper.find('.pause-btn span').text()).toBe('⏸️');
+    expect(wrapper.find('.pause-btn svg').exists()).toBe(true);
+    expect(wrapper.find('.pause-btn').attributes('aria-label')).toBe('暂停');
+  });
+
+  it('stays floating when there is no GameHeader to dock into', () => {
+    const wrapper = mount(PauseMenu, {
+      props: { show: false },
+      attachTo: document.body,
+    });
+    expect(wrapper.find('.pause-btn').classes()).not.toContain('docked');
+    wrapper.unmount();
+  });
+
+  it('docks the pause button into the GameHeader pause slot', async () => {
+    const Host = defineComponent({
+      setup() {
+        return () =>
+          h('div', [
+            h(GameHeader, { items: [{ label: '关卡', value: 1 }], muted: false }),
+            h(PauseMenu, { show: false }),
+          ]);
+      },
+    });
+    const host = mount(Host, { attachTo: document.body });
+    await nextTick();
+    await nextTick();
+
+    const slot = host.find('.game-header .pause-slot');
+    const btn = host.find('.pause-btn');
+    expect(slot.exists()).toBe(true);
+    expect(btn.classes()).toContain('docked');
+    // 按钮被挪进了顶栏的停靠槽，与返回/声音按钮同处一栏
+    expect(btn.element.parentElement).toBe(slot.element);
+    // 停靠后不再带悬浮定位的内联 top
+    expect(btn.attributes('style') ?? '').not.toContain('top');
+    host.unmount();
+  });
+
+  it('re-docks after the button is hidden and shown again', async () => {
+    const Host = defineComponent({
+      props: { hideButton: Boolean },
+      setup(props) {
+        return () =>
+          h('div', [
+            h(GameHeader, { items: [], muted: false }),
+            h(PauseMenu, { show: false, hideButton: props.hideButton }),
+          ]);
+      },
+    });
+    const host = mount(Host, { attachTo: document.body, props: { hideButton: false } });
+    await nextTick();
+    await nextTick();
+    expect(host.find('.game-header .pause-slot .pause-btn').exists()).toBe(true);
+
+    await host.setProps({ hideButton: true });
+    expect(host.find('.pause-btn').exists()).toBe(false);
+
+    await host.setProps({ hideButton: false });
+    await nextTick();
+    await nextTick();
+    // v-if 重建的按钮先落回原位，随后被重新停靠进顶栏
+    expect(host.find('.game-header .pause-slot .pause-btn').exists()).toBe(true);
+    expect(document.body.querySelectorAll('.pause-btn').length).toBe(1);
+    host.unmount();
   });
 });

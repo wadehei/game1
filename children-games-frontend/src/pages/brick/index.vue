@@ -32,14 +32,8 @@
       @next="nextLevel"
     />
 
-    <!-- 暂停（头部为 fixed，按钮下移避开） -->
-    <PauseMenu
-      :show="paused"
-      :btn-top="96"
-      @pause="pauseGame"
-      @resume="resumeGame"
-      @quit="quitGame"
-    />
+    <!-- 暂停（悬浮钮自动停靠进顶栏） -->
+    <PauseMenu :show="paused" @pause="pauseGame" @resume="resumeGame" @quit="quitGame" />
 
     <!-- 选关弹层 -->
     <LevelSelectModal
@@ -67,6 +61,8 @@ import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import { shake } from '@/utils/fx';
+import { haptic } from '@/utils/haptics';
 
 const router = useRouter();
 const sounds = useGameSounds();
@@ -135,7 +131,35 @@ let ballX = 200;
 let ballY = 300;
 let ballVX = 2.2;
 let ballVY = -3;
-const BALL_R = 7;
+// 球比原来略大（7→9），小朋友更容易看清和接住
+const BALL_R = 9;
+// 球的拖尾（最近若干帧位置）
+let trail: Array<{ x: number; y: number }> = [];
+// 背景星空：按画布尺寸惰性生成一次（starField，避免与本关星级 stars 重名）
+let starField: Array<{ x: number; y: number; r: number; a: number }> = [];
+let starFieldW = 0;
+let starFieldH = 0;
+
+/** 颜色明暗调整：amt > 0 提亮（向白靠），amt < 0 压暗 */
+const shade = (hex: string, amt: number): string => {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v: number): number =>
+    Math.max(0, Math.min(255, Math.round(amt > 0 ? v + (255 - v) * amt : v * (1 + amt))));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+};
+
+const buildStars = (): void => {
+  const W = canvasWidth.value;
+  const H = canvasHeight.value;
+  starFieldW = W;
+  starFieldH = H;
+  starField = Array.from({ length: 70 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: 0.6 + Math.random() * 1.4,
+    a: 0.2 + Math.random() * 0.5,
+  }));
+};
 
 const levelConfig = ref<Record<string, any>>({
   rows: 3,
@@ -159,6 +183,7 @@ const resetBall = () => {
   const angle = (-60 - Math.random() * 40) * (Math.PI / 180);
   ballVX = Math.cos(angle) * speed * (Math.random() < 0.5 ? -1 : 1);
   ballVY = Math.sin(angle) * speed;
+  trail = []; // 重新发球不拖出上一球的残影
   paddleX = canvasWidth.value / 2 - paddleWidth / 2;
 };
 
@@ -282,6 +307,8 @@ const update = (dt: number) => {
   // 球运动
   ballX += ballVX * dt * 60;
   ballY += ballVY * dt * 60;
+  trail.push({ x: ballX, y: ballY });
+  if (trail.length > 8) trail.shift();
 
   // 墙壁反弹
   if (ballX < BALL_R) {
@@ -312,6 +339,7 @@ const update = (dt: number) => {
     ballVX = Math.sin(angle) * speed;
     ballVY = -Math.abs(Math.cos(angle) * speed);
     sounds.play('click');
+    haptic('light');
   }
 
   // 砖块碰撞（AABB，命中即反弹并消砖）
@@ -327,6 +355,7 @@ const update = (dt: number) => {
       score.value += b.points;
       spawnParticles(b.x + b.w / 2, b.y + b.h / 2, b.color);
       sounds.play('collect');
+      haptic('medium');
       // 按穿透深度选择反弹轴（简单可靠）
       const overlapX = Math.min(ballX + BALL_R - b.x, b.x + b.w - (ballX - BALL_R));
       const overlapY = Math.min(ballY + BALL_R - b.y, b.y + b.h - (ballY - BALL_R));
@@ -346,6 +375,9 @@ const update = (dt: number) => {
   if (ballY > canvasHeight.value + 20) {
     lives.value -= 1;
     sounds.play('fail');
+    haptic('error');
+    shake(canvasRef.value, 'strong');
+    trail = [];
     if (lives.value <= 0) {
       endGame(false);
       return;
@@ -366,33 +398,74 @@ const update = (dt: number) => {
 const render = () => {
   if (!ctx) return;
   const c = ctx;
+  const W = canvasWidth.value;
+  const H = canvasHeight.value;
 
-  c.clearRect(0, 0, canvasWidth.value, canvasHeight.value);
+  c.clearRect(0, 0, W, H);
 
-  // 背景
-  c.fillStyle = '#12161f';
-  c.fillRect(0, 0, canvasWidth.value, canvasHeight.value);
+  // 背景：深夜蓝渐变 + 会闪烁的星空
+  const bg = c.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#161d33');
+  bg.addColorStop(1, '#0c101c');
+  c.fillStyle = bg;
+  c.fillRect(0, 0, W, H);
+  if (starField.length === 0 || starFieldW !== W || starFieldH !== H) buildStars();
+  const twinkle = performance.now() / 1000;
+  c.fillStyle = '#ffffff';
+  for (const s of starField) {
+    c.globalAlpha = s.a * (0.7 + 0.3 * Math.sin(twinkle * 1.5 + s.x));
+    c.beginPath();
+    c.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.globalAlpha = 1;
 
-  // 砖块
+  // 砖块：糖果质感（竖向渐变 + 顶部高光条 + 大圆角）
   for (const b of bricks) {
     if (!b.alive) continue;
-    c.fillStyle = b.color;
+    const g = c.createLinearGradient(0, b.y, 0, b.y + b.h);
+    g.addColorStop(0, shade(b.color, 0.38));
+    g.addColorStop(0.45, b.color);
+    g.addColorStop(1, shade(b.color, -0.28));
+    c.fillStyle = g;
     c.beginPath();
-    c.roundRect(b.x, b.y, b.w, b.h, 4);
+    c.roundRect(b.x, b.y, b.w, b.h, 7);
+    c.fill();
+    c.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    c.beginPath();
+    c.roundRect(b.x + 3, b.y + 3, b.w - 6, 4, 2);
     c.fill();
   }
 
-  // 球拍（圆角）
-  c.fillStyle = '#ffffff';
+  // 球拍：白→浅蓝渐变 + 冷色辉光
+  const paddleGrad = c.createLinearGradient(paddleX, paddleY, paddleX, paddleY + paddleHeight);
+  paddleGrad.addColorStop(0, '#ffffff');
+  paddleGrad.addColorStop(1, '#bfe3ff');
+  c.shadowColor = 'rgba(120, 190, 255, 0.85)';
+  c.shadowBlur = 14;
+  c.fillStyle = paddleGrad;
   c.beginPath();
-  c.roundRect(paddleX, paddleY, paddleWidth, paddleHeight, 6);
+  c.roundRect(paddleX, paddleY, paddleWidth, paddleHeight, 7);
   c.fill();
+  c.shadowBlur = 0;
 
-  // 球
+  // 球：拖尾（越早越淡越小）+ 发光球体
+  trail.forEach((p, i) => {
+    const k = (i + 1) / trail.length;
+    c.globalAlpha = k * 0.3;
+    c.fillStyle = '#9fd8ff';
+    c.beginPath();
+    c.arc(p.x, p.y, BALL_R * k * 0.9, 0, Math.PI * 2);
+    c.fill();
+  });
+  c.globalAlpha = 1;
+  c.shadowColor = 'rgba(160, 220, 255, 0.9)';
+  c.shadowBlur = 16;
   c.fillStyle = '#ffffff';
   c.beginPath();
   c.arc(ballX, ballY, BALL_R, 0, Math.PI * 2);
   c.fill();
+  c.shadowBlur = 0;
 
   // 粒子
   for (const p of particles) {
@@ -555,6 +628,8 @@ onUnmounted(() => {
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
+  /* 深色顶栏：按钮图标随文字色（SVG 用 currentColor） */
+  color: #e6eaf2;
   background: rgba(28, 35, 48, 0.95);
   backdrop-filter: blur(10px);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);

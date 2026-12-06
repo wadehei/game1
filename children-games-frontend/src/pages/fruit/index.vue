@@ -32,14 +32,8 @@
       @next="nextLevel"
     />
 
-    <!-- 暂停（头部为 fixed，按钮下移避开） -->
-    <PauseMenu
-      :show="paused"
-      :btn-top="96"
-      @pause="pauseGame"
-      @resume="resumeGame"
-      @quit="quitGame"
-    />
+    <!-- 暂停（悬浮钮自动停靠进顶栏） -->
+    <PauseMenu :show="paused" @pause="pauseGame" @resume="resumeGame" @quit="quitGame" />
 
     <!-- 选关弹层 -->
     <LevelSelectModal
@@ -75,6 +69,9 @@ import bombSvg from '@/static/images/games/fruit/bomb.svg';
 import basketSvg from '@/static/images/games/fruit/basket.svg';
 import cloudSvg from '@/static/images/games/fruit/cloud.svg';
 import { ImageLoader } from '@/utils/imageLoader';
+import { floatText, shake } from '@/utils/fx';
+import { haptic } from '@/utils/haptics';
+import { soundManager } from '@/utils/sound';
 
 const router = useRouter();
 const sounds = useGameSounds();
@@ -135,9 +132,13 @@ let gameEnded = false;
 let lastFrameTime = Date.now();
 
 let basketX = 150;
-const basketWidth = 70;
-const basketHeight = 40;
+// 篮子尺寸随画布宽度自适应（手机约 100px，宽屏略大）；原来固定 70px 对小朋友太小
+let basketWidth = 100;
+let basketHeight = 62;
 let basketY = 0;
+// 连击：2.5s 内连续接住水果则累加，飘字与音阶随之升级
+let combo = 0;
+let lastCatchAt = 0;
 
 let fruits: Fruit[] = [];
 let particles: Particle[] = [];
@@ -167,6 +168,8 @@ const initGame = async () => {
   stars.value = 0;
   bgGradient = null;
   gameEnded = false;
+  combo = 0;
+  lastCatchAt = 0;
 
   // 加载图片资源
   if (!imagesLoaded.value) {
@@ -185,8 +188,10 @@ const initGame = async () => {
   await gameCanvas.whenReady();
   ctx = gameCanvas.getCtx();
 
+  basketWidth = Math.round(Math.max(96, Math.min(canvasWidth.value * 0.26, 150)));
+  basketHeight = Math.round(basketWidth * 0.62);
   basketX = canvasWidth.value / 2 - basketWidth / 2;
-  basketY = canvasHeight.value - basketHeight - 20;
+  basketY = canvasHeight.value - basketHeight - 16;
   startGame();
 };
 
@@ -285,16 +290,38 @@ const update = (dt: number) => {
     if (dx < basketWidth / 2 + fruit.size / 2 && dy < basketHeight / 2) {
       if (fruit.type === 'bomb') {
         sounds.play('explosion');
+        haptic('error');
+        shake(canvasRef.value, 'strong');
+        combo = 0;
         lives.value--;
         if (lives.value <= 0) {
           endGame(false);
         }
       } else {
         sounds.play('collect');
+        haptic('medium');
         score.value += fruit.points;
+        // 连击飘字：+分值，连击 3 次以上额外标出连击数并升调
+        const now = Date.now();
+        combo = now - lastCatchAt < 2500 ? combo + 1 : 1;
+        lastCatchAt = now;
+        if (combo >= 3) soundManager.playCombo(combo);
+        const canvas = canvasRef.value;
+        if (canvas) {
+          floatText(
+            canvas,
+            fruit.x,
+            fruit.y - 10,
+            combo >= 3 ? `连击 x${combo}  +${fruit.points}` : `+${fruit.points}`,
+            {
+              color: combo >= 3 ? '#ffd166' : '#ffffff',
+              size: combo >= 3 ? 26 : 22,
+            }
+          );
+        }
         // 接住水果时的粒子效果
-        for (let i = 0; i < 5; i++) {
-          if (particles.length < 20) {
+        for (let i = 0; i < 10; i++) {
+          if (particles.length < 40) {
             particles.push({
               x: fruit.x,
               y: fruit.y,
@@ -339,10 +366,13 @@ const render = (dt: number) => {
   ctx.fillStyle = bgGradient;
   ctx.fillRect(0, 0, canvasWidth.value, canvasHeight.value);
 
-  // 绘制云朵装饰
-  drawCloud(50, 60, 30);
-  drawCloud(200, 100, 25);
-  drawCloud(320, 70, 20);
+  // 草坡 + 云朵装饰：云按画布宽度分布并缓慢飘动，不再是挤在左侧的三朵静云
+  drawHills();
+  const W = canvasWidth.value;
+  const t = performance.now() / 1000;
+  drawCloud(W * 0.14 + Math.sin(t * 0.25) * 14, 70, 30);
+  drawCloud(W * 0.52 + Math.sin(t * 0.18 + 1.3) * 18, 125, 25);
+  drawCloud(W * 0.84 + Math.sin(t * 0.22 + 2.6) * 12, 85, 20);
 
   // 绘制水果和炸弹
   fruits.forEach((fruit) => {
@@ -377,6 +407,23 @@ const render = (dt: number) => {
       return true;
     });
   }
+};
+
+/** 底部草坡：三层由浅到深的绿色弧形，给画面一个「地面」 */
+const drawHills = () => {
+  if (!ctx) return;
+  const W = canvasWidth.value;
+  const H = canvasHeight.value;
+  ctx.fillStyle = 'rgba(150, 208, 128, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(W * 0.2, H + 34, W * 0.58, 120, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(118, 190, 104, 0.65)';
+  ctx.beginPath();
+  ctx.ellipse(W * 0.82, H + 44, W * 0.62, 150, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(92, 166, 84, 0.8)';
+  ctx.fillRect(0, H - 12, W, 12);
 };
 
 const drawCloud = (x: number, y: number, size: number) => {

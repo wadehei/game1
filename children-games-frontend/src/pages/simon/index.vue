@@ -27,7 +27,7 @@
         :key="pad.id"
         class="pad"
         :class="[pad.color, { lit: litPad === pad.id, wrong: wrongPad === pad.id }]"
-        @pointerdown.stop.prevent="tapPad(pad.id)"
+        @pointerdown.stop.prevent="onTapPad(pad.id)"
       >
         <span class="pad-icon">{{ pad.emoji }}</span>
       </div>
@@ -71,6 +71,7 @@ import { useSimonGame, PADS } from './useSimonGame';
 import { onMounted } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
+import { haptic } from '@/utils/haptics';
 
 const router = useRouter();
 
@@ -102,6 +103,13 @@ const quitGame = () => {
   router.back();
 };
 
+// 触感：按亮轻震，按错警告震（按错时引擎会把该键标为 wrongPad）
+const onTapPad = (padId: number) => {
+  tapPad(padId);
+  if (litPad.value !== padId) return; // 非输入阶段被忽略
+  haptic(wrongPad.value === padId ? 'warning' : 'light');
+};
+
 // 游戏内一键切 3D
 const go3d = () => {
   setGameMode('simon', '3d');
@@ -120,15 +128,20 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 纵向 flex：状态提示 + 四色音块整体垂直居中 */
 .simon-game {
   min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   background: linear-gradient(180deg, #1a1a2e 0%, #24243e 100%);
-  padding: 20px;
+  padding: 20px 20px max(20px, env(safe-area-inset-bottom));
   position: relative;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .simon-header {
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(10px);
   border-radius: 16px;
@@ -178,7 +191,8 @@ onMounted(() => {
 
 .status-bar {
   text-align: center;
-  margin-bottom: 16px;
+  margin: auto 0 16px;
+  padding-top: 12px;
 }
 
 .status-text {
@@ -194,8 +208,9 @@ onMounted(() => {
 .simon-board {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  max-width: 340px;
+  gap: 16px;
+  width: 100%;
+  max-width: min(86vw, 440px);
   margin: 0 auto;
 }
 
@@ -273,6 +288,8 @@ onMounted(() => {
   color: rgba(255, 255, 255, 0.5);
   font-size: 13px;
   margin-top: 18px;
+  margin-bottom: auto;
+  padding-bottom: 8px;
 }
 
 @media (max-width: 380px) {

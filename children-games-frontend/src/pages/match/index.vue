@@ -17,8 +17,9 @@
     </div>
 
     <!-- 连线棋盘：左列 + 连线 + 右列 -->
-    <div class="match-board">
-      <svg class="lines-svg" :viewBox="`0 0 100 ${svgHeight}`" preserveAspectRatio="none">
+    <div ref="boardRef" class="match-board">
+      <!-- 像素坐标系（不设 viewBox）：线宽恒定，端点按卡片槽位中心计算 -->
+      <svg class="lines-svg">
         <line
           v-for="(line, i) in lines"
           :key="i"
@@ -27,6 +28,7 @@
           :x2="line.x2"
           :y2="line.y2"
           :class="['match-line', { wrong: line.wrong }]"
+          :style="{ '--len': `${line.len}px` }"
         />
       </svg>
 
@@ -36,7 +38,7 @@
           :key="item.id"
           class="match-item"
           :class="itemClass(item, 'left')"
-          @click="tapItem(item, 'left')"
+          @click="tapItem(item, 'left', $event)"
         >
           <span v-if="item.emojiCount" class="emoji-count">
             <span v-for="n in item.emojiCount" :key="n">{{ item.emoji }}</span>
@@ -54,7 +56,7 @@
           :key="item.id"
           class="match-item"
           :class="itemClass(item, 'right')"
-          @click="tapItem(item, 'right')"
+          @click="tapItem(item, 'right', $event)"
         >
           <span v-if="item.emojiCount" class="emoji-count">
             <span v-for="n in item.emojiCount" :key="n">{{ item.emoji }}</span>
@@ -106,6 +108,8 @@ import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import { floatText, pop } from '@/utils/fx';
+import { haptic } from '@/utils/haptics';
 
 interface Item {
   id: string; // 唯一键（左右两侧同 pair 的 id 相同）
@@ -116,6 +120,7 @@ interface Item {
 }
 
 const router = useRouter();
+const boardRef = ref<HTMLElement | null>(null);
 const sounds = useGameSounds();
 const { loadStartLevel, saveProgress: saveGameProgress, recordPlay } = useGameProgress('match');
 
@@ -216,28 +221,56 @@ const statusText = computed(() => {
   return '点击左边和右边一对好朋友';
 });
 
-// ── 连线坐标 ──
-const svgHeight = computed(() => Math.max(leftItems.value.length, rightItems.value.length) * 20);
+// ── 连线坐标（像素）──
+// 两列卡片用 space-around 均匀铺满棋盘，第 i 张的中心恒在 (i + 0.5) / n 高度处，
+// 因此只需要棋盘的实际宽高就能算出端点，无需读取每张卡片的位置。
+const boardSize = ref({ w: 0, h: 0 });
+let boardObserver: ResizeObserver | null = null;
+
 const lines = computed(() => {
-  const lines: Array<{ x1: number; y1: number; x2: number; y2: number; wrong?: boolean }> = [];
+  const out: Array<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    len: number;
+    wrong?: boolean;
+  }> = [];
   const li = leftItems.value.findIndex(
     (it) => matchedIds.value.has(it.id) || (wrongPair.value && wrongPair.value.left === it.id)
   );
-  if (li === -1) return lines;
-  const leftY = li * 20 + 10;
+  if (li === -1) return out;
   const rightIdx = rightItems.value.findIndex(
     (it) =>
       it.id ===
       (wrongPair.value ? selectedPairRightId.value : li >= 0 ? leftItems.value[li]?.id : '')
   );
-  lines.push({
-    x1: 28,
-    y1: leftY,
-    x2: 72,
-    y2: rightIdx * 20 + 10,
-    wrong: !!wrongPair.value,
+  const n = Math.max(leftItems.value.length, rightItems.value.length);
+  const { w, h } = boardSize.value;
+  if (!n || !w || !h) return out;
+  // 左列占 40% 宽、右列从 60% 开始；各向外让 6px 让线头探进卡片边缘
+  const x1 = w * 0.4 - 6;
+  const y1 = ((li + 0.5) / n) * h;
+  const x2 = w * 0.6 + 6;
+  const y2 = ((Math.max(rightIdx, 0) + 0.5) / n) * h;
+  out.push({ x1, y1, x2, y2, len: Math.hypot(x2 - x1, y2 - y1), wrong: !!wrongPair.value });
+  return out;
+});
+
+// 棋盘尺寸随视口变化（横竖屏切换/窗口缩放），连线坐标跟着重算
+onMounted(() => {
+  const board = boardRef.value;
+  if (!board || typeof ResizeObserver === 'undefined') return;
+  boardObserver = new ResizeObserver((entries) => {
+    const rect = entries[0]?.contentRect;
+    if (rect) boardSize.value = { w: rect.width, h: rect.height };
   });
-  return lines;
+  boardObserver.observe(board);
+});
+
+onUnmounted(() => {
+  boardObserver?.disconnect();
+  boardObserver = null;
 });
 const selectedPairRightId = ref('');
 
@@ -251,13 +284,16 @@ const itemClass = (item: Item, side: 'left' | 'right') => ({
 });
 
 // ── 交互 ──
-const tapItem = (item: Item, side: 'left' | 'right') => {
+const tapItem = (item: Item, side: 'left' | 'right', e?: Event) => {
   if (gameEnded || paused.value) return;
   if (matchedIds.value.has(item.id)) return;
   sounds.play('click');
+  const el = e?.currentTarget as HTMLElement | null;
 
   if (side === 'left') {
     selected.value = { item, side };
+    haptic('light');
+    if (el) pop(el, 1.06);
     return;
   }
   if (!selected.value) return;
@@ -268,6 +304,17 @@ const tapItem = (item: Item, side: 'left' | 'right') => {
     selectedPairRightId.value = item.id;
     selected.value = null;
     sounds.play('match');
+    haptic('success');
+    // 在右侧卡片上方飘出「配对成功！」
+    if (el && boardRef.value) {
+      pop(el, 1.12);
+      const r = el.getBoundingClientRect();
+      const br = boardRef.value.getBoundingClientRect();
+      floatText(boardRef.value, r.left - br.left + r.width / 2, r.top - br.top, '配对成功！', {
+        color: '#27ae60',
+        size: 20,
+      });
+    }
     if (matchedIds.value.size >= levelConfig.value.pairs) {
       endGame(true);
     }
@@ -276,6 +323,7 @@ const tapItem = (item: Item, side: 'left' | 'right') => {
     wrongPair.value = { left: selected.value.item.id, right: item.id };
     selectedPairRightId.value = item.id;
     sounds.play('fail');
+    haptic('warning');
     setTimeout(() => {
       wrongPair.value = null;
       selected.value = null;
@@ -402,26 +450,30 @@ onUnmounted(() => {
 
 .status-bar {
   text-align: center;
-  margin-bottom: 10px;
+  margin: 12px 0 8px;
 }
 
 .status-text {
-  background: #fff;
-  border-radius: 12px;
-  padding: 8px 18px;
-  font-size: 14px;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  padding: 8px 20px;
+  font-size: 15px;
+  font-weight: 600;
   color: #555;
   display: inline-block;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 
+/* 棋盘吃满「顶栏 ~ 提示语」之间的全部高度，左右两列在其中均匀铺开 */
 .match-board {
   position: relative;
   display: flex;
   justify-content: space-between;
-  max-width: 420px;
+  width: 100%;
+  max-width: 480px;
   margin: 0 auto;
   flex: 1;
-  align-content: center;
+  min-height: 0;
 }
 
 .lines-svg {
@@ -435,43 +487,69 @@ onUnmounted(() => {
 
 .match-line {
   stroke: #27ae60;
-  stroke-width: 1.4;
+  stroke-width: 5;
   stroke-linecap: round;
+  stroke-dasharray: var(--len);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.8));
+  animation: lineDraw 0.32s ease-out;
+}
+
+/* 连线从左「画」到右，而不是瞬间出现（虚线长度 = 线的实际长度） */
+@keyframes lineDraw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .match-line.wrong {
   stroke: #e74c3c;
 }
 
+/* space-around：每张卡片居中在各自的 1/n 等高槽位里，与连线坐标（槽位中心）严格对齐 */
 .item-col {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: 38%;
+  justify-content: space-around;
+  align-items: stretch;
+  width: 40%;
   z-index: 2;
 }
 
 .col-gap {
-  width: 24%;
+  width: 20%;
 }
 
 .match-item {
   border: 2px solid #e3e8ef;
   background: #fff;
-  border-radius: 14px;
-  padding: 12px 8px;
-  min-height: 58px;
+  border-radius: 18px;
+  padding: 10px 8px;
+  min-height: clamp(64px, 12vh, 112px);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.match-item:active {
+  transform: scale(0.96);
 }
 
 .match-item.selected {
   border-color: #667eea;
   background: #eef1fd;
   transform: scale(1.03);
+  box-shadow: 0 6px 18px rgba(102, 126, 234, 0.35);
 }
 
 .match-item.matched {
@@ -500,12 +578,13 @@ onUnmounted(() => {
 }
 
 .item-emoji {
-  font-size: 30px;
+  font-size: clamp(36px, 11vw, 52px);
+  line-height: 1.1;
 }
 
 .item-text {
-  font-size: 18px;
-  font-weight: bold;
+  font-size: clamp(22px, 6.5vw, 32px);
+  font-weight: 800;
   color: #333;
 }
 
@@ -513,15 +592,18 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  font-size: 18px;
+  align-content: center;
+  font-size: clamp(22px, 6.5vw, 32px);
   line-height: 1.1;
   max-width: 100%;
+  gap: 2px;
 }
 
 .tip-text {
   text-align: center;
   font-size: 12px;
-  color: #b3bac4;
-  margin-top: 12px;
+  color: #a4adb8;
+  margin-top: 10px;
+  padding-bottom: 8px;
 }
 </style>

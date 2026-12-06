@@ -429,15 +429,20 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 纵向 flex：预览图 + 拼图板整体垂直居中，棋板吃满可用宽度 */
 .puzzle-game {
   min-height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   background: linear-gradient(180deg, #4facfe 0%, #00f2fe 100%);
-  padding: 20px;
+  padding: 16px 14px 20px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   position: relative;
 }
 
 .puzzle-header {
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.2);
   backdrop-filter: blur(10px);
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
@@ -458,6 +463,7 @@ onUnmounted(() => {
 
 :deep(.puzzle-header .sound-btn) {
   background: rgba(255, 255, 255, 0.2);
+  color: #fff;
 }
 
 :deep(.puzzle-header .back-btn) {
@@ -469,7 +475,8 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 16px;
+  margin: auto 0 12px;
+  padding-top: 8px;
 }
 
 .preview-image {
@@ -493,8 +500,9 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.2);
   border-radius: 12px;
   padding: 10px;
-  max-width: 320px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto auto;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
 }
 

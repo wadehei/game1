@@ -21,13 +21,13 @@
     </div>
 
     <!-- 娃娃机 -->
-    <div class="machine" :class="{ dropping: isDropping }">
+    <div ref="machineRef" class="machine" :class="{ dropping: isDropping }">
       <!-- 爪子导轨 + 爪子 -->
       <div ref="railRef" class="rail">
         <div
           class="claw"
           :class="{ dropping: isDropping, holding: isHolding }"
-          :style="{ left: clawX * 100 + '%', top: clawY + 'px' }"
+          :style="{ left: clawX * 100 + '%', top: clawY + 'px', '--rope': clawY + 'px' }"
         >
           <div class="claw-arm">🪝</div>
         </div>
@@ -96,11 +96,17 @@ import { useClawGame } from './useClawGame';
 import { onMounted } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
+import { floatText } from '@/utils/fx';
+import { haptic } from '@/utils/haptics';
 
 const router = useRouter();
 
 // 逻辑层（2D/3D 共用）：巡航/下爪判定/计时/进度上报；巡航宽度注入导轨 DOM 宽
 const railRef = ref<HTMLElement | null>(null);
+const machineRef = ref<HTMLElement | null>(null);
+
+// 爪子下探到奖品中心所需的额外行程（奖品立在导轨下方的奖品台上）
+const PRIZE_REACH = 62;
 const {
   sounds,
   currentLevel,
@@ -129,9 +135,25 @@ const {
 } = useClawGame(() => railRef.value?.offsetWidth || 300);
 
 // 渲染细节：下爪/收爪位移只属 2D CSS（450ms 与逻辑层下爪时序对齐）
+// 下爪行程 = 导轨实际高度 + 伸进奖品台的距离，爪子真正落到奖品上而不是停在导轨底边
 const clawY = ref(0);
 watch(isDropping, (dropping) => {
-  if (dropping) clawY.value = 150;
+  if (dropping) clawY.value = (railRef.value?.offsetHeight || 150) + PRIZE_REACH;
+});
+
+// 抓到手感：计数 +1 时在出口上方飘字 + 成功震动（重开关卡归零不触发）
+watch(collected, (now, before) => {
+  if (now <= (before ?? 0)) return;
+  haptic('success');
+  const machine = machineRef.value;
+  const chute = machine?.querySelector<HTMLElement>('.chute');
+  if (!machine || !chute) return;
+  const r = chute.getBoundingClientRect();
+  const mr = machine.getBoundingClientRect();
+  floatText(machine, r.left - mr.left + r.width / 2, r.top - mr.top, '抓到啦！', {
+    color: '#e8447f',
+    size: 24,
+  });
 });
 watch(isReleasing, (releasing) => {
   if (releasing) clawY.value = 0;
@@ -165,19 +187,22 @@ onMounted(() => {
   overflow-x: hidden;
 }
 
+/* 娃娃机整体垂直居中（提示语上方、说明下方各吃一半剩余高度） */
 .status-bar {
-  margin: 8px 0 12px;
+  margin: auto 0 12px;
+  padding-top: 8px;
 }
 
 .status-text {
   font-size: 16px;
   color: #a05a7c;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* ── 娃娃机 ── */
 .machine {
-  width: min(92vw, 420px);
+  position: relative;
+  width: min(94vw, 440px);
   background: #fff;
   border-radius: 20px;
   padding: 14px;
@@ -189,10 +214,13 @@ onMounted(() => {
 
 .rail {
   position: relative;
-  height: 150px;
+  /* 不裁剪：爪子下探时要越过导轨底边落到奖品台上 */
+  overflow: visible;
+  z-index: 2;
+  /* 高屏上导轨更高，爪子行程随之变长（下爪位移按实际高度计算） */
+  height: clamp(150px, 26vh, 240px);
   background: linear-gradient(180deg, #fdf2f7 0%, #fbe4ef 100%);
   border-radius: 12px;
-  overflow: hidden;
 }
 
 .claw {
@@ -206,8 +234,21 @@ onMounted(() => {
   pointer-events: none;
 }
 
+/* 吊绳：从导轨顶垂到爪子，长度随下爪行程变化 */
+.claw::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 6px);
+  transform: translateX(-50%);
+  width: 3px;
+  height: var(--rope, 0px);
+  background: linear-gradient(180deg, rgba(160, 90, 125, 0.25) 0%, #b97a9a 100%);
+  border-radius: 2px;
+}
+
 .claw-arm {
-  font-size: 34px;
+  font-size: 38px;
   line-height: 1;
   filter: drop-shadow(0 3px 4px rgba(160, 90, 125, 0.35));
 }
@@ -219,7 +260,8 @@ onMounted(() => {
 /* ── 奖品台 ── */
 .shelf {
   position: relative;
-  height: 110px;
+  z-index: 1;
+  height: clamp(116px, 15vh, 150px);
   background: repeating-linear-gradient(90deg, #fce8f1 0, #fce8f1 22px, #f9dceb 22px, #f9dceb 24px);
   border-radius: 12px;
   overflow: hidden;
@@ -229,7 +271,7 @@ onMounted(() => {
   position: absolute;
   bottom: 8px;
   transform: translateX(-50%);
-  font-size: 34px;
+  font-size: 40px;
   line-height: 1;
   background: none;
   border: none;
@@ -261,8 +303,8 @@ onMounted(() => {
 /* ── 抓取按钮 ── */
 .drop-btn {
   align-self: center;
-  width: 120px;
-  height: 52px;
+  width: 148px;
+  height: 58px;
   border: none;
   border-radius: 26px;
   background: linear-gradient(135deg, #f66d9b 0%, #e8447f 100%);
@@ -313,6 +355,8 @@ onMounted(() => {
 
 .tip-text {
   margin-top: 14px;
+  margin-bottom: auto;
+  padding-bottom: 8px;
   font-size: 14px;
   color: #b5788f;
   text-align: center;
@@ -320,11 +364,11 @@ onMounted(() => {
 
 @media (max-width: 420px) {
   .rail {
-    height: 130px;
+    height: clamp(140px, 26vh, 220px);
   }
 
   .prize {
-    font-size: 30px;
+    font-size: 36px;
   }
 }
 </style>

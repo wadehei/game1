@@ -1,47 +1,60 @@
 <template>
   <div class="home-page">
-    <HomeHeader
-      :user-info="userInfo"
-      :total-stars="userInfo?.totalStars || 0"
-      :star-pulse="starPulse"
-      @click-avatar="goToProfiles"
-      @toggle-settings="showSettings = !showSettings"
-    />
-
-    <HomeSettingsPanel
-      :show="showSettings"
-      :volume="volume"
-      :theme-choice="themeChoice"
-      @test-sound="testSound"
-      @volume-change="onVolumeChange"
-      @pick-theme="pickTheme"
-    />
-
-    <ModeTabs :mode="homeMode" @select="pickMode" />
-
-    <BattleModeEntry v-if="homeMode === 'battle'" @enter="goBattle" />
-
-    <template v-else>
-      <GameList
-        :games="games"
-        :get-level="getGameLevel"
-        :get-stars="getGameStars"
-        :get-score-text="getScoreText"
-        @select-game="goToGame"
-        @open-board="openBoard"
+    <div class="home-inner">
+      <HomeHeader
+        :user-info="userInfo"
+        :total-stars="userInfo?.totalStars || 0"
+        :star-pulse="starPulse"
+        @click-avatar="goToProfiles"
+        @toggle-settings="showSettings = !showSettings"
       />
 
-      <DailyTaskCard :task="dailyTask" :next-game="nextTaskGame" @go-game="goToGame" />
-    </template>
+      <HomeSettingsPanel
+        :show="showSettings"
+        :volume="volume"
+        :theme-choice="themeChoice"
+        :haptics-enabled="hapticsOn"
+        @test-sound="testSound"
+        @volume-change="onVolumeChange"
+        @pick-theme="pickTheme"
+        @toggle-haptics="toggleHaptics"
+      />
 
-    <LeaderboardModal
-      :show="!!boardGame"
-      :game-id="boardGame?.id || ''"
-      :game-name="boardGame?.name || ''"
-      @close="boardGame = null"
-    />
+      <ModeTabs :mode="homeMode" @select="pickMode" />
 
-    <button class="feedback-entry" @click="goFeedback">💬 意见反馈</button>
+      <BattleModeEntry v-if="homeMode === 'battle'" @enter="goBattle" />
+
+      <template v-else>
+        <!-- 问候语：按时段换表情，给首页一点「有人跟你打招呼」的温度 -->
+        <div class="greeting">
+          <span class="greeting-emoji">{{ greeting.emoji }}</span>
+          <span class="greeting-text"
+            >{{ greeting.hello }}，{{ userInfo?.nickname || '小朋友' }}！今天想玩点什么？</span
+          >
+        </div>
+
+        <!-- 每日任务放在游戏网格上方：一进首页就能看到今天的小目标 -->
+        <DailyTaskCard :task="dailyTask" :next-game="nextTaskGame" @go-game="goToGame" />
+
+        <GameList
+          :games="games"
+          :get-level="getGameLevel"
+          :get-stars="getGameStars"
+          :get-score-text="getScoreText"
+          @select-game="goToGame"
+          @open-board="openBoard"
+        />
+      </template>
+
+      <LeaderboardModal
+        :show="!!boardGame"
+        :game-id="boardGame?.id || ''"
+        :game-name="boardGame?.name || ''"
+        @close="boardGame = null"
+      />
+
+      <button class="feedback-entry" @click="goFeedback">💬 意见反馈</button>
+    </div>
   </div>
 </template>
 
@@ -56,6 +69,7 @@ import { soundManager } from '@/utils/sound';
 import { formatScore } from '@/utils/gameMeta';
 import { games } from '@/utils/gameCatalog';
 import { getThemeChoice, setTheme, type ThemeChoice } from '@/utils/theme';
+import { haptic, isHapticsEnabled, setHapticsEnabled } from '@/utils/haptics';
 import LeaderboardModal from '@/components/LeaderboardModal.vue';
 import HomeHeader from './components/HomeHeader.vue';
 import HomeSettingsPanel from './components/HomeSettingsPanel.vue';
@@ -76,6 +90,16 @@ const dailyTask = ref<DailyTaskInfo>({
   taskGoal: 3,
   rewardStars: 10,
   claimed: false,
+});
+
+// 按时段打招呼（清晨/上午/中午/下午/夜晚）
+const greeting = computed(() => {
+  const hour = new Date().getHours();
+  if (hour < 6) return { hello: '夜深了', emoji: '🌙' };
+  if (hour < 11) return { hello: '早上好', emoji: '🌞' };
+  if (hour < 13) return { hello: '中午好', emoji: '🍱' };
+  if (hour < 18) return { hello: '下午好', emoji: '🌤️' };
+  return { hello: '晚上好', emoji: '🌆' };
 });
 
 // 任务未完成时，推荐今天还没玩过的第一个游戏
@@ -128,6 +152,7 @@ const goToProfiles = () => {
 
 const goToGame = (gameId: string) => {
   soundManager.playClick();
+  haptic('light');
   router.push(`/${gameId}`);
 };
 
@@ -144,6 +169,15 @@ const onVolumeChange = (v: number) => {
   soundManager.setVolume(v);
 };
 const testSound = () => soundManager.playSuccess();
+
+// ── 震动反馈开关 ──
+const hapticsOn = ref(isHapticsEnabled());
+const toggleHaptics = () => {
+  hapticsOn.value = !hapticsOn.value;
+  setHapticsEnabled(hapticsOn.value);
+  // 打开时震一下，让用户确认手感已开启
+  if (hapticsOn.value) haptic('medium');
+};
 
 // ── 主题切换 ──
 const themeChoice = ref<ThemeChoice>(getThemeChoice());
@@ -204,10 +238,86 @@ function isAxiosError(e: unknown): e is { response?: { status?: number } } {
 </script>
 
 <style scoped>
+/*
+ * 首页底色：暖粉 → 奶油 → 淡蓝的柔和渐变，叠两团低饱和光斑，
+ * 比原来的单色粉渐变更有层次，夜间主题会整体覆盖为深色。
+ */
 .home-page {
   min-height: 100vh;
-  background: linear-gradient(180deg, #ffe5e5 0%, #f5f5f5 100%);
-  padding: 20px;
+  background:
+    radial-gradient(900px 420px at 104% -6%, rgba(255, 170, 190, 0.5), transparent 70%),
+    radial-gradient(760px 400px at -12% 14%, rgba(170, 200, 255, 0.45), transparent 70%),
+    linear-gradient(180deg, #ffe9ec 0%, #fff4e9 42%, #eef3fb 100%);
+  padding: 16px 20px 24px;
+}
+
+/* 宽屏下内容居中限宽，磁贴网格不会摊成一条细长带 */
+.home-inner {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.greeting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  animation: greetIn 0.4s ease backwards;
+}
+
+.greeting-emoji {
+  font-size: 26px;
+  line-height: 1;
+  flex-shrink: 0;
+  animation: wave 2.4s ease-in-out infinite;
+  transform-origin: 70% 70%;
+}
+
+.greeting-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: #4a5568;
+}
+
+@keyframes greetIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-14deg);
+  }
+  40% {
+    transform: rotate(0deg);
+  }
+  60% {
+    transform: rotate(12deg);
+  }
+  80% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .greeting-emoji {
+    animation: none;
+  }
 }
 
 .feedback-entry {
@@ -217,7 +327,7 @@ function isAxiosError(e: unknown): e is { response?: { status?: number } } {
   background: transparent;
   color: #999;
   font-size: 13px;
-  padding: 8px 16px;
+  padding: 10px 16px;
   cursor: pointer;
 }
 
