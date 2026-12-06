@@ -1,6 +1,7 @@
 <template>
   <div class="daily-task card" :class="{ done: task.claimed }">
-    <div class="task-header">
+    <!-- 第一行：标题 + 进度 + 圆点 + 奖励；窄到放不下时奖励整体换行，不挤压标题 -->
+    <div class="task-row task-head">
       <span class="task-title">📋 每日任务</span>
       <!-- 进度封顶显示到目标值：完成后服务器仍会继续计数，避免出现「6/3」 -->
       <span class="task-progress"
@@ -14,9 +15,6 @@
           :class="{ filled: n <= task.completedGames }"
         ></i>
       </span>
-    </div>
-    <div class="task-content">
-      <span class="task-desc">今天完成 {{ task.taskGoal }} 个不同的游戏</span>
       <div class="task-reward">
         <template v-if="task.claimed">
           <span class="reward-claimed">✅ 已完成</span>
@@ -27,14 +25,17 @@
         </template>
       </div>
     </div>
-    <!-- 智能引导：任务未完成时，直接跳到今天还没玩过的游戏 -->
-    <button
-      v-if="!task.claimed && nextGame"
-      class="task-go-btn"
-      @click="$emit('goGame', nextGame.id)"
-    >
-      ▶ 去玩「{{ nextGame.name }}」
-    </button>
+    <!-- 第二行：说明 + 「去玩」按钮（智能引导：任务未完成时，直接跳到今天还没玩过的游戏） -->
+    <div class="task-row task-body">
+      <span class="task-desc">今天完成 {{ task.taskGoal }} 个不同的游戏</span>
+      <button
+        v-if="!task.claimed && nextGame"
+        class="task-go-btn"
+        @click="$emit('goGame', nextGame.id)"
+      >
+        ▶ 去玩「{{ nextGame.name }}」
+      </button>
+    </div>
   </div>
 </template>
 
@@ -54,24 +55,30 @@ defineEmits<{
 
 <style scoped>
 /*
- * 每日任务条：两行紧凑布局（标题+进度 / 说明+按钮），
- * 放在游戏网格上方也只占约 80px，一进首页就能看到今天的小目标。
+ * 每日任务条：两行紧凑布局（标题+进度+奖励 / 说明+去玩按钮），
+ * 放在游戏网格上方也只占约 90px，一进首页就能看到今天的小目标。
+ * 用 flex 行而不是 grid 列：grid 的列宽会被「去玩」按钮撑到最宽，把标题挤成两行。
  */
 .daily-task {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'header reward'
-    'desc go';
-  column-gap: 12px;
-  row-gap: 8px;
-  align-items: center;
   background: linear-gradient(135deg, #fffbea 0%, #ffffff 100%);
   border: 2px dashed #ffd166;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: 18px;
   margin-bottom: 16px;
   animation: taskIn 0.4s ease backwards;
+}
+
+/* 每行独立排布，放不下的部分整体换行，绝不把文字挤成两行 */
+.task-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.task-body {
+  margin-top: 6px;
 }
 
 .daily-task.done {
@@ -90,18 +97,11 @@ defineEmits<{
   }
 }
 
-.task-header {
-  grid-area: header;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-
 .task-title {
   font-size: 16px;
   font-weight: 800;
   color: #333;
+  white-space: nowrap;
 }
 
 .task-progress {
@@ -109,6 +109,7 @@ defineEmits<{
   font-weight: 800;
   color: #ff6b6b;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* 进度圆点：玩满一个游戏点亮一颗 */
@@ -116,6 +117,7 @@ defineEmits<{
   display: inline-flex;
   gap: 4px;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .task-dot {
@@ -131,19 +133,14 @@ defineEmits<{
   box-shadow: 0 0 6px rgba(255, 159, 67, 0.7);
 }
 
-.task-content {
-  display: contents;
-}
-
 .task-desc {
-  grid-area: desc;
   font-size: 13px;
   color: #777;
   min-width: 0;
 }
 
 .task-reward {
-  grid-area: reward;
+  margin-left: auto;
   font-size: 14px;
   font-weight: 600;
   color: #777;
@@ -161,8 +158,8 @@ defineEmits<{
 }
 
 .task-go-btn {
-  grid-area: go;
-  padding: 9px 14px;
+  margin-left: auto;
+  padding: 9px 12px;
   border: none;
   border-radius: 12px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -181,5 +178,16 @@ defineEmits<{
 
 .task-go-btn:active {
   transform: scale(0.95);
+}
+
+/* 窄屏（≤380px，如 360 宽的安卓）：收紧内边距与说明字号，让说明与按钮仍同行 */
+@media (max-width: 380px) {
+  .daily-task {
+    padding: 10px 12px;
+  }
+
+  .task-desc {
+    font-size: 12px;
+  }
 }
 </style>
