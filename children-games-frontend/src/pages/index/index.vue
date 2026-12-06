@@ -84,13 +84,30 @@ const userStore = useUserStore();
 const gameStore = useGameStore();
 
 const userInfo = computed(() => userStore.userInfo);
-const dailyTask = ref<DailyTaskInfo>({
+const defaultDailyTask = (): DailyTaskInfo => ({
   completedGames: 0,
   playedGames: [],
   taskGoal: 3,
   rewardStars: 10,
   claimed: false,
 });
+const dailyTask = ref<DailyTaskInfo>(defaultDailyTask());
+
+// 接口返回残缺数据（空值、字段缺失）时逐字段回退默认值，首页不会出现「NaN/」
+const normalizeDailyTask = (raw: unknown): DailyTaskInfo => {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Partial<DailyTaskInfo>;
+  const num = (value: unknown, fallback: number) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return {
+    completedGames: num(src.completedGames, 0),
+    playedGames: Array.isArray(src.playedGames)
+      ? src.playedGames.filter((g) => typeof g === 'string')
+      : [],
+    taskGoal: num(src.taskGoal, defaultDailyTask().taskGoal),
+    rewardStars: num(src.rewardStars, defaultDailyTask().rewardStars),
+    claimed: src.claimed === true,
+  };
+};
 
 // 按时段打招呼（清晨/上午/中午/下午/夜晚）
 const greeting = computed(() => {
@@ -228,7 +245,7 @@ onMounted(async () => {
     // 获取进度失败，保持默认空状态
   }
   if (dailyResult.status === 'fulfilled') {
-    dailyTask.value = dailyResult.value;
+    dailyTask.value = normalizeDailyTask(dailyResult.value);
   }
 });
 

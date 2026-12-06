@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import HomePage from '@/pages/index/index.vue';
+import { getDailyTask } from '@/api/game';
 
 // Mock dependencies
 vi.mock('vue-router', () => ({
@@ -128,6 +129,32 @@ describe('HomePage', () => {
     const wrapper = mount(HomePage);
     expect(wrapper.find('.daily-task').exists()).toBe(true);
     expect(wrapper.text()).toContain('每日任务');
+  });
+
+  it('每日任务接口返回残缺数据时按默认值显示，不出现 NaN', async () => {
+    vi.mocked(getDailyTask).mockResolvedValueOnce([] as never);
+    const wrapper = mount(HomePage);
+    await flushPromises();
+    const text = wrapper.find('.daily-task').text();
+    expect(text).toContain('0/3');
+    expect(text).toContain('今天完成 3 个不同的游戏');
+    expect(text).not.toContain('NaN');
+    expect(text).not.toContain('undefined');
+  });
+
+  it('每日任务完成数超过目标时进度封顶显示（不出现 6/3）', async () => {
+    vi.mocked(getDailyTask).mockResolvedValueOnce({
+      completedGames: 6,
+      playedGames: [],
+      taskGoal: 3,
+      rewardStars: 10,
+      claimed: false,
+    });
+    const wrapper = mount(HomePage);
+    await flushPromises();
+    const text = wrapper.find('.daily-task').text();
+    expect(text).toContain('3/3');
+    expect(text).not.toContain('6/3');
   });
 
   it('shows feedback entry button', () => {
