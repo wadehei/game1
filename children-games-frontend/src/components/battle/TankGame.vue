@@ -93,6 +93,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useUserStore } from '@/store/user';
 import { soundManager } from '@/utils/sound';
+import { getCanvasIcon } from '@/utils/gameArt/canvasIcon';
 
 interface TankPlayerView {
   userId: number;
@@ -277,11 +278,17 @@ const render = (): void => {
     ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2);
     ctx.fill();
   }
-  // 道具（❤️ 回血 / ⚡ 速射 / 🛡️ 护盾）
-  ctx.font = '20px sans-serif';
-  ctx.textAlign = 'center';
+  // 道具（❤ 回血 / ⚡ 速射 / 🛡 护盾）：统一插画，贴图没就绪时先用系统 emoji
   for (const u of snap.powerups ?? []) {
-    ctx.fillText(u.kind === 'heal' ? '❤️' : u.kind === 'shield' ? '🛡️' : '⚡', u.x + 13, u.y + 20);
+    const emoji = u.kind === 'heal' ? '❤️' : u.kind === 'shield' ? '🛡️' : '⚡';
+    const icon = getCanvasIcon(emoji, 48);
+    if (icon) {
+      ctx.drawImage(icon, u.x, u.y, 26, 26);
+    } else {
+      ctx.font = '20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(emoji, u.x + 13, u.y + 20);
+    }
   }
   // 坦克
   const S = tankSize.value;

@@ -1,11 +1,15 @@
 /**
  * 消消乐 3D 棋盘（Three.js 渲染层，逻辑见 useMatch3Engine）
  * 方块按 cell.id 复用（对象池）；低多边形纯色；pixelRatio ≤ 1.5
- * 视觉约定：kind → 颜色+形状双轴区分（孩子不依赖 emoji 也能玩）
+ * 视觉约定：kind → 颜色 + 形状 + 顶面图案三重区分；图案与 2D 版用同一套插画，
+ * 孩子在 2D / 3D 之间切换时认得出是同一种方块。
+ * 相机距离按容器宽高比算到「整盘刚好入镜」——竖屏容器窄，写死距离会把左右两列裁掉。
  */
 type THREE = typeof import('three');
 
 import { MAX_PIXEL_RATIO } from '@/composables/use3dGuard';
+import { getIconTexture } from '@/utils/gameArt/iconTexture';
+import { fitCameraDistance } from '@/utils/fitCamera';
 
 export interface Match3dCellSnapshot {
   id: number;
@@ -27,6 +31,8 @@ export interface Match3dOptions {
   getState: () => Match3dState;
   /** 点击格子（由拾取转换成 r/c） */
   onTapCell: (r: number, c: number) => void;
+  /** 当前关的主题（每种 kind 一个 emoji），方块顶面的图案按它取插画 */
+  getTheme?: () => string[];
 }
 
 const ROWS = 8;
@@ -34,8 +40,33 @@ const COLS = 8;
 const CELL = 1; // 格距
 const CELL_Y = 0.28; // 方块半高（顶面高度）
 
-// 6 种 kind：低饱和儿童色 + 三种体形循环（双轴区分）
-const KIND_COLORS = [0xf28b94, 0xf7b267, 0xf6e27f, 0x9fd0a5, 0x7fc4c9, 0x8fb4e8];
+// 6 种 kind：明快的儿童色
+const KIND_COLORS = [0xff7a8a, 0xffa94d, 0xffd93d, 0x6cd96c, 0x38c6c0, 0x5b9dff];
+
+// 三种体形（都是平顶，好贴图案）：方块 / 六棱柱 / 圆柱；贴纸尺寸与顶面高度随之
+const STICKER = [
+  { size: 0.72, y: 0.258 },
+  { size: 0.62, y: 0.268 },
+  { size: 0.66, y: 0.268 },
+];
+
+const buildGeometry = (THREE: THREE, shape: number): import('three').BufferGeometry => {
+  if (shape === 0) return new THREE.BoxGeometry(0.86, 0.5, 0.86);
+  if (shape === 1) return new THREE.CylinderGeometry(0.49, 0.49, 0.52, 6);
+  return new THREE.CylinderGeometry(0.46, 0.46, 0.52, 20);
+};
+
+// 相机：俯角固定，距离随容器宽高比变化
+const CAM_FOV = 46;
+const CAM_ELEVATION = 42;
+const CAM_TARGET = { x: 0, y: 0, z: 0.2 };
+// 必须完整入镜的范围：托盘外沿再留一点余量
+const FIT_BOX = {
+  x: (COLS * CELL) / 2 + 1.0,
+  yMin: -0.9,
+  yMax: 1.2,
+  z: (ROWS * CELL) / 2 + 1.0,
+};
 
 export class Match3Board3D {
   private scene: import('three').Scene;
@@ -45,6 +76,7 @@ export class Match3Board3D {
   private container: HTMLElement;
   private onTapCell: (r: number, c: number) => void;
   private getState: () => Match3dState;
+  private getTheme: (() => string[]) | null = null;
   private animationFrameId: number | null = null;
   private boundHandleResize: () => void;
   private boundPointerDown: (e: PointerEvent) => void;
@@ -59,27 +91,29 @@ export class Match3Board3D {
     life: number;
   }[] = [];
 
+  /** 每种 kind 的顶面图案材质，以及它是给哪个 emoji 做的（换主题时据此重做） */
+  private stickerMats: Array<import('three').MeshBasicMaterial | null> = [];
+  private stickerEmoji: string[] = [];
+  private stickerGeos: import('three').PlaneGeometry[] = [];
+
   private readonly THREE: THREE;
 
   constructor(options: Match3dOptions, THREE: THREE) {
     this.container = options.container;
     this.getState = options.getState;
     this.onTapCell = options.onTapCell;
+    this.getTheme = options.getTheme ?? null;
     this.THREE = THREE;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xfdf6ec);
+    // 场景底色透明：容器上的 CSS 底纹（奶糖色渐变 + 光斑）透出来
+    this.scene.background = null;
 
-    this.camera = new THREE.PerspectiveCamera(
-      46,
-      this.container.clientWidth / this.container.clientHeight,
-      0.1,
-      60
-    );
-    this.camera.position.set(0, 11.4, 8.6);
-    this.camera.lookAt(0, 0, 0.4);
+    this.camera = new THREE.PerspectiveCamera(CAM_FOV, 1, 0.1, 160);
+    this.fitCamera();
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.shadowMap.enabled = true;
@@ -88,6 +122,8 @@ export class Match3Board3D {
     this.container.appendChild(this.renderer.domElement);
 
     this.raycaster = new THREE.Raycaster();
+
+    this.stickerGeos = STICKER.map((s) => new THREE.PlaneGeometry(s.size, s.size));
 
     this.setupLights();
     this.buildBase();
@@ -102,15 +138,41 @@ export class Match3Board3D {
     this.renderer.domElement.addEventListener('pointerdown', this.boundPointerDown);
   }
 
+  /** 相机距离随容器宽高比重算：整盘刚好入镜，不会被容器边裁掉 */
+  private fitCamera(): void {
+    const THREE = this.THREE;
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    this.camera.aspect = width > 0 && height > 0 ? width / height : 1;
+
+    const elev = THREE.MathUtils.degToRad(CAM_ELEVATION);
+    // 从注视点指向相机的方向
+    const back = new THREE.Vector3(0, Math.sin(elev), Math.cos(elev));
+    const target = new THREE.Vector3(CAM_TARGET.x, CAM_TARGET.y, CAM_TARGET.z);
+    this.camera.position
+      .copy(target)
+      .addScaledVector(back, fitCameraDistance(THREE, this.camera, target, back, FIT_BOX));
+    this.camera.lookAt(target);
+    this.camera.updateProjectionMatrix();
+  }
+
   private setupLights(): void {
     const THREE = this.THREE;
+    // three 的灯光按物理单位计：环境光强度 1 只贡献约 1/π 的亮度，明快的儿童场景要给到 1 上下
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    // 天光：上面偏暖白、下面借一点地面的暖色，方块侧面不至于死黑
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9b98c, 0.6));
 
-    const dir = new THREE.DirectionalLight(0xffffff, 0.7);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.4);
     dir.position.set(5, 12, 5);
     dir.castShadow = true;
     dir.shadow.mapSize.width = 1024;
     dir.shadow.mapSize.height = 1024;
+    // 阴影相机默认只覆盖 ±5，放到能罩住整张托盘
+    dir.shadow.camera.left = -8;
+    dir.shadow.camera.right = 8;
+    dir.shadow.camera.top = 8;
+    dir.shadow.camera.bottom = -8;
     this.scene.add(dir);
   }
 
@@ -119,7 +181,7 @@ export class Match3Board3D {
     // 棋盘底板：微微外扩的托盘
     const board = new THREE.Mesh(
       new THREE.BoxGeometry(COLS * CELL + 0.9, 0.5, ROWS * CELL + 0.9),
-      new THREE.MeshStandardMaterial({ color: 0xf3e3cb, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({ color: 0xfff3df, roughness: 0.85 })
     );
     board.position.y = -0.25;
     board.receiveShadow = true;
@@ -128,7 +190,7 @@ export class Match3Board3D {
     // 底座边沿
     const rim = new THREE.Mesh(
       new THREE.BoxGeometry(COLS * CELL + 1.3, 0.34, ROWS * CELL + 1.3),
-      new THREE.MeshStandardMaterial({ color: 0xd9b98c, roughness: 0.8 })
+      new THREE.MeshStandardMaterial({ color: 0xe0a86a, roughness: 0.7 })
     );
     rim.position.y = -0.6;
     this.scene.add(rim);
@@ -137,6 +199,51 @@ export class Match3Board3D {
   // r,c → 场景坐标（棋盘居中）
   private gridPos(r: number, c: number): { x: number; z: number } {
     return { x: (c - (COLS - 1) / 2) * CELL, z: (r - (ROWS - 1) / 2) * CELL };
+  }
+
+  /** 主题里的 emoji 一旦有了贴图，就给对应 kind 备好图案材质并补到现有方块上 */
+  private ensureStickers(): void {
+    const theme = this.getTheme?.() ?? [];
+    let changed = false;
+    theme.forEach((emoji, kind) => {
+      if (this.stickerEmoji[kind] === emoji) return;
+      // 贴图按 emoji 缓存、异步生成：没就绪就先不贴，下一帧再来问
+      const texture = getIconTexture(this.THREE, emoji);
+      if (!texture) return;
+      this.stickerMats[kind]?.dispose();
+      this.stickerMats[kind] = new this.THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+      });
+      this.stickerEmoji[kind] = emoji;
+      changed = true;
+    });
+    if (!changed) return;
+    for (const mesh of this.cellMeshes.values()) {
+      this.attachSticker(mesh, mesh.userData.kind as number);
+    }
+  }
+
+  /** 方块顶面平放一张图案（随方块一起移动/缩放）；没有图案材质就先不贴 */
+  private attachSticker(mesh: import('three').Mesh, kind: number): void {
+    const shape = kind % 3;
+    const mat = this.stickerMats[kind];
+    let sticker = mesh.userData.sticker as import('three').Mesh | undefined;
+    if (!mat) {
+      if (sticker) sticker.visible = false;
+      return;
+    }
+    if (!sticker) {
+      sticker = new this.THREE.Mesh(this.stickerGeos[shape], mat);
+      sticker.rotation.x = -Math.PI / 2;
+      mesh.add(sticker);
+      mesh.userData.sticker = sticker;
+    }
+    sticker.geometry = this.stickerGeos[shape];
+    sticker.material = mat;
+    sticker.position.y = STICKER[shape].y;
+    sticker.visible = true;
   }
 
   private makeCellMesh(kind: number): import('three').Mesh {
@@ -149,24 +256,19 @@ export class Match3Board3D {
       emissiveIntensity: 0,
     });
     const shape = kind % 3;
-    let geo: import('three').BufferGeometry;
-    if (shape === 0) {
-      geo = new THREE.BoxGeometry(0.86, 0.5, 0.86);
-    } else if (shape === 1) {
-      geo = new THREE.SphereGeometry(0.5, 14, 12);
-    } else {
-      geo = new THREE.CylinderGeometry(0.46, 0.46, 0.52, 14);
-    }
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(buildGeometry(THREE, shape), mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.userData.kind = kind;
+    mesh.userData.shape = shape;
     mesh.userData.bursting = false;
+    this.attachSticker(mesh, kind);
     return mesh;
   }
 
   /** 每帧同步棋盘状态 */
   private sync(dt: number): void {
+    this.ensureStickers();
     const state = this.getState();
     const alive = new Set<number>();
 
@@ -182,7 +284,7 @@ export class Match3Board3D {
         this.cellMeshes.set(cell.id, mesh);
       }
 
-      // kind 变化（交换/洗牌在原格上换种类）：换色换形
+      // kind 变化（交换/洗牌在原格上换种类）：换色换形换图案
       if (mesh.userData.kind !== cell.kind) {
         this.rekindMesh(mesh, cell.kind);
       }
@@ -234,21 +336,14 @@ export class Match3Board3D {
     mat.color.setHex(color);
     mat.emissive.setHex(color);
 
-    // 换形：kind 的形状轴（box/sphere/cylinder）不同则重建几何
-    const isBox = mesh.geometry instanceof THREE.BoxGeometry;
-    const isSphere = mesh.geometry instanceof THREE.SphereGeometry;
-    const have = isBox ? 0 : isSphere ? 1 : 2;
+    // 换形：形状轴变了才重建几何
     const want = kind % 3;
-    if (have !== want) {
+    if (mesh.userData.shape !== want) {
       mesh.geometry.dispose();
-      if (want === 0) {
-        mesh.geometry = new THREE.BoxGeometry(0.86, 0.5, 0.86);
-      } else if (want === 1) {
-        mesh.geometry = new THREE.SphereGeometry(0.5, 14, 12);
-      } else {
-        mesh.geometry = new THREE.CylinderGeometry(0.46, 0.46, 0.52, 14);
-      }
+      mesh.geometry = buildGeometry(THREE, want);
+      mesh.userData.shape = want;
     }
+    this.attachSticker(mesh, kind);
   }
 
   // 消除爆裂：块体回缩 + 撒 6 粒碎片
@@ -350,8 +445,7 @@ export class Match3Board3D {
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     if (width === 0 || height === 0) return;
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.fitCamera();
     this.renderer.setSize(width, height);
   }
 
@@ -369,6 +463,9 @@ export class Match3Board3D {
         }
       }
     });
+    // 图案的几何与材质是各方块共用的，统一释放（贴图按 emoji 缓存，留给下一次进页复用）
+    this.stickerGeos.forEach((geo) => geo.dispose());
+    this.stickerMats.forEach((mat) => mat?.dispose());
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);

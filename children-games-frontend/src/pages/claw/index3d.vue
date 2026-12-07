@@ -20,8 +20,10 @@
       <span class="status-text">{{ statusText }}</span>
     </div>
 
-    <!-- 3D 机柜 -->
-    <div ref="containerRef" class="scene3d"></div>
+    <!-- 3D 机柜：竖长的柜体，吃掉按钮以上的全部高度 -->
+    <div class="claw-stage">
+      <div ref="containerRef" class="scene3d"></div>
+    </div>
 
     <!-- 抓取按钮 -->
     <button
@@ -155,7 +157,12 @@ onMounted(async () => {
         dropping: isDropping.value,
         releasing: isReleasing.value,
         holding: isHolding.value,
-        prizes: prizes.value.map((p) => ({ id: p.id, x: p.x, grabbed: p.grabbed })),
+        prizes: prizes.value.map((p) => ({
+          id: p.id,
+          x: p.x,
+          grabbed: p.grabbed,
+          emoji: p.emoji,
+        })),
       }),
     });
     machine.startRenderLoop();
@@ -176,11 +183,12 @@ onUnmounted(() => {
 
 <style scoped>
 .claw3d-game {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 16px 24px;
+  padding: calc(12px + var(--sat, 0px)) 16px calc(12px + var(--sab, 0px));
   background: linear-gradient(160deg, #fdeff4 0%, #f9e0ec 55%, #f3d2e3 100%);
   box-sizing: border-box;
   overflow: hidden;
@@ -245,15 +253,26 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-/* 3D 场景容器：占满主要视区 */
+/* 舞台：吃掉按钮以上的全部高度，机柜面板在其中撑满 */
+.claw-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+/* 3D 场景面板：画布透明，透出这层粉色底；相机按面板宽高比自动取景，整柜始终在画面内 */
 .scene3d {
-  width: min(94vw, 560px);
-  height: min(56vh, 430px);
-  min-height: 300px;
+  flex: 1;
+  min-height: 0;
+  max-width: min(94vw, 520px);
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 12px 32px rgba(190, 110, 150, 0.28);
-  background: #fdeff4;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, 0.8) 0%, transparent 62%),
+    linear-gradient(180deg, #fff5f9 0%, #fce4ef 100%);
 }
 
 .scene3d :deep(canvas) {

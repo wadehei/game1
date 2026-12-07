@@ -39,31 +39,33 @@
       </div>
     </div>
 
-    <!-- 棋盘 -->
-    <div class="m3-board" :class="{ locked: engine.busy.value || engine.paused.value }">
-      <button
-        v-for="cell in engine.flatCells.value"
-        :key="cell.id"
-        class="m3-cell"
-        :class="{
-          picked: engine.isSelected(cell.r, cell.c),
-          clearing: cell.clearing,
-          popin: cell.popin,
-          neighbor: engine.isNeighborOfSelected(cell.r, cell.c),
-        }"
-        :style="
-          engine.isNumberTheme.value
-            ? {
-                '--m3-bg': ['#FF8F8F', '#FFB74D', '#FFF176', '#AED581', '#80CBC4', '#90CAF9'][
-                  cell.kind
-                ],
-              }
-            : {}
-        "
-        @click="engine.tapCell(cell.r, cell.c)"
-      >
-        <EmojiText :text="engine.theme.value[cell.kind]" />
-      </button>
+    <!-- 棋盘：垂直居中在剩余空间里 -->
+    <div class="m3-stage">
+      <div class="m3-board" :class="{ locked: engine.busy.value || engine.paused.value }">
+        <button
+          v-for="cell in engine.flatCells.value"
+          :key="cell.id"
+          class="m3-cell"
+          :class="{
+            picked: engine.isSelected(cell.r, cell.c),
+            clearing: cell.clearing,
+            popin: cell.popin,
+            neighbor: engine.isNeighborOfSelected(cell.r, cell.c),
+          }"
+          :style="
+            engine.isNumberTheme.value
+              ? {
+                  '--m3-bg': ['#FF8F8F', '#FFB74D', '#FFF176', '#AED581', '#80CBC4', '#90CAF9'][
+                    cell.kind
+                  ],
+                }
+              : {}
+          "
+          @click="engine.tapCell(cell.r, cell.c)"
+        >
+          <EmojiText :text="engine.theme.value[cell.kind]" />
+        </button>
+      </div>
     </div>
 
     <div class="tip-text">点两个相邻的小图交换位置，三个连成一排就消除！</div>
@@ -177,14 +179,30 @@ const go3d = () => {
 }
 
 .match3-game {
-  min-height: 100vh;
-  background: linear-gradient(180deg, #fdf6ec 0%, #f9ecd9 100%);
+  height: 100vh;
+  height: 100dvh;
+  /* 奶糖色渐变 + 几团彩色光斑：棋盘上下的留白有内容，不是死白 */
+  background:
+    radial-gradient(circle at 10% 46%, rgba(255, 179, 71, 0.2) 0 42px, transparent 43px),
+    radial-gradient(circle at 92% 44%, rgba(255, 122, 138, 0.16) 0 36px, transparent 37px),
+    radial-gradient(circle at 14% 90%, rgba(56, 198, 192, 0.16) 0 40px, transparent 41px),
+    radial-gradient(circle at 88% 92%, rgba(91, 157, 255, 0.16) 0 48px, transparent 49px),
+    linear-gradient(180deg, #fdf6ec 0%, #f9ecd9 100%);
   display: flex;
   flex-direction: column;
-  padding: 10px 12px 20px;
+  padding: calc(10px + var(--sat, 0px)) 12px calc(12px + var(--sab, 0px));
   box-sizing: border-box;
   max-width: 520px;
   margin: 0 auto;
+}
+
+/* 舞台：吃掉剩余高度，让方形的棋盘垂直居中（竖屏里上下留白均分） */
+.m3-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .m3-status {

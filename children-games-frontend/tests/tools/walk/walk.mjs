@@ -8,6 +8,7 @@
 //   WIDTH=390 HEIGHT=844 DPR=2   AFTER=2500（点开始后首张的等待 ms）
 //   FRAMES=3 STEP=700            开局后再连拍 N 张
 //   WHACK=.critter.up SNAP=110   等到该选择器出现就点一下，SNAP ms 后抓拍反馈动效
+//   SNAPWHEN=.key3d.lit          等到该选择器出现就立刻截图（抓点亮/消除这类转瞬状态），SNAPWAIT=超时 ms
 //   MOCK=1                       所有 /api/ 请求用替身（对生产走查必带：生产关闭了 testLogin）
 // 注意：默认输出目录在 test-results/ 下，每次跑 playwright e2e 会被清空，要留存请换目录。
 import { createRequire } from 'node:module';
@@ -135,6 +136,14 @@ for (const route of paths) {
         await target.click({ timeout: 2000 });
         await page.waitForTimeout(Number(process.env.SNAP || 110));
         await shot('4-whack');
+      }
+      // 抓转瞬即逝的状态（如点亮、消除）：等选择器出现的那一刻直接截图
+      if (process.env.SNAPWHEN) {
+        await page
+          .locator(process.env.SNAPWHEN)
+          .first()
+          .waitFor({ state: 'attached', timeout: Number(process.env.SNAPWAIT || 15000) });
+        await shot('5-snap');
       }
     } catch (e) {
       failed += 1;

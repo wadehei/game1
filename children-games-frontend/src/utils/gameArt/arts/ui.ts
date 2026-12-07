@@ -407,6 +407,31 @@ const dot = (color: string): string => circle(40, 40, 27, color) + hl(30, 29, 7.
 const playArrow = (): string =>
   path('M29 14 Q25 12 25 17 V63 Q25 68 29 66 L63.5 43 Q67 40 63.5 37 Z', '#fff');
 
+/** 闪电：能量/速射道具 */
+const bolt = (): string =>
+  path('M45 5 L23 43 L37 43 L31 75 L58 33 L43 33 Z', '#ffd93d', { width: 2.4 }) +
+  line('M41 14 L31 35', 2.6, 'rgba(255,255,255,0.75)');
+
+/** 盾牌：护盾道具 */
+const shield = (): string =>
+  path('M40 6 L65 15 V37 C65 55 55 66 40 74 C25 66 15 55 15 37 V15 Z', '#7cc6fe') +
+  path('M40 12 L59 19.5 V37 C59 51 51 60.5 40 67 C29 60.5 21 51 21 37 V19.5 Z', '#a8ddff', {
+    stroke: null,
+  }) +
+  star(40, 38, 11, '#fff', { r: 5.2, width: 1.8 });
+
+/** 炸弹：接水果的危险物（带引信与火花） */
+const bomb = (): string =>
+  sparkle(53, 10, 5.5, '#ffb347', { stroke: null }) +
+  sparkle(46, 16, 3.2, '#ffd93d', { stroke: null }) +
+  line('M40 18 C40 11 46 10 51 8', 2.5) +
+  rect(33, 15, 14, 9, '#8a93a6', { rx: 2 }) +
+  circle(40, 48, 25, '#3d3d49') +
+  hl(31, 37, 7, 5, -30, 0.5) +
+  eyes(40, 44, 14) +
+  blushes(40, 52, 21, 3.4) +
+  smile(40, 55, 7);
+
 /** 耳朵 */
 const ear = (): string =>
   path(
@@ -471,6 +496,9 @@ export const uiArt: Record<string, string> = {
   '🔨': hammer(),
   '💥': pow(),
   '⚙': gear(),
+  '⚡': bolt(),
+  '🛡': shield(),
+  '💣': bomb(),
   '▶': playArrow(),
   '◀': group(playArrow(), 'translate(80 0) scale(-1 1)'),
   '👂': ear(),

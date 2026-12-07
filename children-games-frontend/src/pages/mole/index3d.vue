@@ -15,10 +15,9 @@
       </template>
     </GameHeader>
 
-    <!-- 3D 草坪场景：洞口是带深度的坑，地鼠从坑里立体蹦出 -->
+    <!-- 3D 草坪场景：草坪占满顶栏以下的整块高度——远处栅栏、立体洞口、近处草地带 -->
     <div class="scene">
       <div class="lawn">
-        <div class="lawn-edge" aria-hidden="true"></div>
         <div class="fence" aria-hidden="true">
           <span v-for="i in 9" :key="i" class="fence-post"></span>
         </div>
@@ -45,6 +44,16 @@
             </div>
           </div>
         </div>
+        <div class="meadow" aria-hidden="true">
+          <EmojiText
+            v-for="(flora, i) in FLORA"
+            :key="i"
+            class="flora"
+            :text="flora.emoji"
+            :style="flora.style"
+          />
+        </div>
+        <div class="lawn-edge" aria-hidden="true"></div>
       </div>
     </div>
 
@@ -126,14 +135,30 @@ const go2d = () => {
   setGameMode('mole', '2d');
   router.push('/mole');
 };
+
+// 近处草地带的小花小草（纯装饰，按百分比撒在空出来的地面上，轻轻摆动）
+// 尺寸用 em：草地带在长屏上更大，花草跟着 .meadow 的字号一起放大
+const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
+  { emoji: '🌼', style: { left: '5%', bottom: '26%', fontSize: '1.7em', animationDelay: '0s' } },
+  { emoji: '🌷', style: { left: '18%', bottom: '60%', fontSize: '1.5em', animationDelay: '0.7s' } },
+  { emoji: '🦋', style: { left: '31%', bottom: '40%', fontSize: '1.4em', animationDelay: '1.1s' } },
+  { emoji: '🍀', style: { left: '31%', bottom: '6%', fontSize: '1.7em', animationDelay: '1.3s' } },
+  { emoji: '🌻', style: { left: '45%', bottom: '14%', fontSize: '2.1em', animationDelay: '0.4s' } },
+  { emoji: '🌼', style: { left: '62%', bottom: '50%', fontSize: '1.5em', animationDelay: '1.6s' } },
+  { emoji: '🌸', style: { left: '76%', bottom: '8%', fontSize: '1.7em', animationDelay: '0.9s' } },
+  { emoji: '🌷', style: { left: '89%', bottom: '54%', fontSize: '1.6em', animationDelay: '1.9s' } },
+];
 </script>
 
 <style scoped>
 .mole3d-game {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
   /* 天空到草地的纵深底色 */
-  background: linear-gradient(180deg, #7ec8f0 0%, #bfe6a0 62%, #8fce62 100%);
-  padding: 20px;
+  background: linear-gradient(180deg, #7ec8f0 0%, #bfe6a0 42%, #8fce62 100%);
+  padding: calc(12px + var(--sat, 0px)) 16px calc(12px + var(--sab, 0px));
   position: relative;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   overflow: hidden;
@@ -192,9 +217,12 @@ const go2d = () => {
 }
 
 /* ─── 3D 场景 ─────────────────────────── */
+/* 草坪占满顶栏以下的全部高度；底部留白吸收透视带来的近端放大 */
 .scene {
-  perspective: 950px;
-  perspective-origin: 50% 8%;
+  flex: 1;
+  min-height: 0;
+  perspective: 1800px;
+  perspective-origin: 50% 0%;
   display: flex;
   justify-content: center;
   padding-bottom: 26px;
@@ -202,14 +230,19 @@ const go2d = () => {
 
 .lawn {
   position: relative;
-  width: min(92vw, 460px);
-  padding: 34px 16px 22px;
+  flex: 1;
+  width: min(94vw, 460px);
+  display: flex;
+  flex-direction: column;
+  padding: 46px 12px 18px;
   border-radius: 22px;
   background: linear-gradient(180deg, #79b850 0%, #5d9e3a 100%);
   box-shadow:
     inset 0 12px 26px rgba(255, 255, 255, 0.22),
     inset 0 -8px 22px rgba(24, 60, 12, 0.35);
-  transform: rotateX(18deg);
+  /* 以远端边为轴微微立起：近处略大、远处略小 */
+  transform: rotateX(12deg);
+  transform-origin: 50% 0;
   transform-style: preserve-3d;
 }
 
@@ -227,19 +260,42 @@ const go2d = () => {
   box-shadow: 0 6px 14px rgba(20, 40, 10, 0.35);
 }
 
-/* 远处一排栅栏，撑起纵深 */
+/* 远处一排栅栏：立在草坪的远端边内侧（不再探出草坪、被顶栏压住） */
 .fence {
   position: absolute;
-  top: -30px;
-  left: 8px;
-  right: 8px;
-  height: 30px;
+  top: 8px;
+  left: 10px;
+  right: 10px;
+  height: 32px;
   display: flex;
   justify-content: space-between;
-  opacity: 0.85;
+  opacity: 0.9;
+}
+
+/* 两道横档 */
+.fence::before,
+.fence::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #d8b27c 0%, #b98c55 100%);
+  box-shadow: 0 2px 3px rgba(60, 40, 16, 0.25);
+}
+
+.fence::before {
+  top: 8px;
+}
+
+.fence::after {
+  top: 19px;
 }
 
 .fence-post {
+  position: relative;
+  z-index: 1;
   width: 10px;
   background: linear-gradient(90deg, #c9a06a 0%, #a87e4c 100%);
   border-radius: 3px 3px 0 0;
@@ -249,13 +305,42 @@ const go2d = () => {
 .mole-board3d {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  gap: 12px;
+}
+
+/* 近处草地带：吃掉洞口下方多出来的地面，撒几株小花 */
+.meadow {
+  flex: 1;
+  min-height: 20px;
+  position: relative;
+  font-size: clamp(15px, 3.2vh, 26px);
+  margin-top: 6px;
+  background: radial-gradient(ellipse at 50% 100%, rgba(255, 255, 160, 0.2) 0%, transparent 70%);
+}
+
+.flora {
+  position: absolute;
+  line-height: 1;
+  transform-origin: 50% 100%;
+  animation: floraSway 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 2px 2px rgba(20, 50, 10, 0.3));
+}
+
+@keyframes floraSway {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
 }
 
 /* ─── 立体洞口 ─────────────────────────── */
 .hole {
   position: relative;
-  aspect-ratio: 1;
+  /* 略高于宽：立起的草坪上看着仍是圆洞，同时把三排洞口铺开占满高度 */
+  aspect-ratio: 1 / 1.22;
   /* 容器查询单位：地鼠插画尺寸跟随洞口宽度 */
   container-type: inline-size;
 }
@@ -420,7 +505,23 @@ const go2d = () => {
   }
 
   .lawn {
-    padding: 26px 12px 16px;
+    padding: 42px 10px 16px;
+  }
+}
+
+/* 很矮的窗口（横屏/桌面小窗）：收掉栅栏与草地装饰，洞口回正，保证三排都在屏内 */
+@media (max-height: 560px) {
+  .fence,
+  .meadow {
+    display: none;
+  }
+
+  .lawn {
+    padding: 14px 10px;
+  }
+
+  .hole {
+    aspect-ratio: 1;
   }
 }
 </style>

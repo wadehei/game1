@@ -15,27 +15,55 @@
       </template>
     </GameHeader>
 
-    <!-- 状态提示 -->
-    <div class="status-bar">
-      <span class="status-text"><EmojiText :text="statusText" /></span>
-    </div>
-
-    <!-- 3D 街机面板：四枚厚实按键立在斜面上 -->
-    <div class="scene">
-      <div class="console3d">
-        <div class="console-panel">
-          <div
-            v-for="pad in PADS"
-            :key="pad.id"
-            class="key3d"
-            :class="[pad.color, { lit: litPad === pad.id, wrong: wrongPad === pad.id }]"
-            @pointerdown.stop.prevent="tapPad(pad.id)"
-          >
-            <EmojiText class="key-icon" :text="pad.emoji" />
-          </div>
-        </div>
-        <div class="console-front" aria-hidden="true"></div>
+    <!-- 竖屏街机柜：招牌灯带 → 状态屏 → 按键台 → 喇叭格栅 -->
+    <div class="cabinet">
+      <div class="marquee" aria-hidden="true">
+        <span
+          v-for="n in 4"
+          :key="`l${n}`"
+          class="bulb"
+          :style="{ animationDelay: `${n * 0.2}s` }"
+        ></span>
+        <EmojiText class="marquee-icon" text="🎵" />
+        <span class="marquee-title">音乐记忆</span>
+        <span
+          v-for="n in 4"
+          :key="`r${n}`"
+          class="bulb"
+          :style="{ animationDelay: `${0.8 + n * 0.2}s` }"
+        ></span>
       </div>
+
+      <div class="screen">
+        <span class="status-text"><EmojiText :text="statusText" /></span>
+        <div class="dots" aria-hidden="true">
+          <span
+            v-for="n in levelConfig.seqLength"
+            :key="n"
+            class="dot"
+            :class="{ on: n <= inputIndex }"
+          ></span>
+        </div>
+      </div>
+
+      <div class="deck">
+        <div class="console3d">
+          <div class="console-panel">
+            <div
+              v-for="pad in PADS"
+              :key="pad.id"
+              class="key3d"
+              :class="[pad.color, { lit: litPad === pad.id, wrong: wrongPad === pad.id }]"
+              @pointerdown.stop.prevent="tapPad(pad.id)"
+            >
+              <EmojiText class="key-icon" :text="pad.emoji" />
+            </div>
+          </div>
+          <div class="console-front" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="grille" aria-hidden="true"></div>
     </div>
 
     <div class="tip-text">跟着灯光和声音，按顺序点出来！</div>
@@ -95,6 +123,7 @@ const {
   headerItems,
   statusText,
   started,
+  inputIndex,
   litPad,
   wrongPad,
   beginPlay,
@@ -120,9 +149,12 @@ const go2d = () => {
 
 <style scoped>
 .simon3d-game {
-  min-height: 100vh;
-  background: linear-gradient(180deg, #141428 0%, #262650 100%);
-  padding: 20px;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(120% 80% at 50% 0%, #34346a 0%, #1b1b38 55%, #12122a 100%);
+  padding: calc(12px + var(--sat, 0px)) 16px calc(12px + var(--sab, 0px));
   position: relative;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   overflow: hidden;
@@ -176,33 +208,138 @@ const go2d = () => {
   transform: scale(0.95);
 }
 
-.status-bar {
-  text-align: center;
-  margin-bottom: 10px;
+/* ─── 机柜：占满顶栏与提示之间的全部高度 ─────────────────────── */
+.cabinet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 14px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #2c2c58 0%, #1d1d3c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -14px 30px rgba(0, 0, 0, 0.45),
+    0 24px 50px rgba(0, 0, 0, 0.55);
+}
+
+/* 招牌：一排追逐的小灯 + 游戏名 */
+.marquee {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #15152f 0%, #1e1e40 100%);
+  box-shadow:
+    inset 0 4px 12px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 2px rgba(255, 230, 109, 0.14);
+  margin-bottom: 12px;
+}
+
+.marquee-title {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #ffe66d;
+  text-shadow: 0 0 12px rgba(255, 230, 109, 0.55);
+}
+
+.marquee-icon {
+  font-size: 24px;
+}
+
+.bulb {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffe66d;
+  box-shadow: 0 0 8px #ffe66d;
+  animation: bulbChase 1.6s ease-in-out infinite;
+}
+
+@keyframes bulbChase {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 状态屏：内凹的 LED 屏，显示提示语与本关输入进度 */
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-shrink: 0;
+  min-height: 104px;
+  padding: 12px;
+  border-radius: 16px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #0d1b2a 0%, #10243a 100%);
+  box-shadow:
+    inset 0 6px 16px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 2px rgba(120, 220, 255, 0.08);
+  margin-bottom: 14px;
 }
 
 .status-text {
-  display: inline-block;
-  font-size: 18px;
-  font-weight: bold;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 1px;
   color: #ffe66d;
-  background: rgba(255, 230, 109, 0.1);
-  padding: 8px 22px;
-  border-radius: 20px;
+  text-shadow: 0 0 14px rgba(255, 230, 109, 0.5);
 }
 
-/* ─── 3D 街机面板 ─────────────────────── */
-.scene {
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.dot.on {
+  background: #63e0d6;
+  box-shadow: 0 0 8px #63e0d6;
+}
+
+/* ─── 3D 按键台 ─────────────────────────── */
+/* 容器查询单位随按键台的剩余空间走：面板在宽与高两个方向都不会溢出 */
+.deck {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
   perspective: 900px;
   perspective-origin: 50% -12%;
   display: flex;
   justify-content: center;
-  padding: 8px 0 30px;
+  align-items: center;
 }
 
 .console3d {
   position: relative;
-  width: min(88vw, 360px);
+  width: min(94cqw, 88cqh, 460px);
   transform-style: preserve-3d;
 }
 
@@ -240,7 +377,7 @@ const go2d = () => {
 /* ─── 厚实按键 ─────────────────────────── */
 .key3d {
   position: relative;
-  aspect-ratio: 1;
+  aspect-ratio: 1 / 1.28;
   border-radius: 26px;
   cursor: pointer;
   user-select: none;
@@ -253,8 +390,7 @@ const go2d = () => {
     0 20px 26px rgba(0, 0, 0, 0.5);
   transition:
     transform 0.14s ease,
-    box-shadow 0.14s ease,
-    filter 0.14s ease;
+    box-shadow 0.14s ease;
   transform-style: preserve-3d;
 }
 
@@ -291,6 +427,18 @@ const go2d = () => {
     inset 0 -5px 8px rgba(0, 0, 0, 0.22);
 }
 
+/* 点亮 / 点错时盖在键面上的一层，与键帽同圆角。
+   这里不能用 filter：带 filter 的元素会被拍平出 3D 斜面，高亮会裁成方角矩形 */
+.key3d::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
 /* 按下：键帽下沉 */
 .key3d:active {
   transform: translateY(8px);
@@ -303,7 +451,6 @@ const go2d = () => {
 /* 播放点亮：键帽弹起 + 泛光 */
 .key3d.lit {
   transform: translateZ(16px) translateY(-3px);
-  filter: brightness(1.3) saturate(1.15);
   box-shadow:
     0 10px 0 var(--key-side),
     0 16px 0 var(--key-bottom),
@@ -312,10 +459,28 @@ const go2d = () => {
     0 24px 30px rgba(0, 0, 0, 0.5);
 }
 
-/* 点错：抖动 + 灰化 */
+.key3d.lit::after {
+  opacity: 1;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(255, 255, 255, 0.8) 0%,
+    rgba(255, 255, 255, 0.38) 55%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+}
+
+/* 点错：抖动 + 压暗 */
 .key3d.wrong {
   animation: keyShake 0.4s ease;
-  filter: grayscale(0.55) brightness(0.72);
+}
+
+.key3d.wrong::after {
+  opacity: 1;
+  background: rgba(20, 20, 30, 0.52);
+}
+
+.key3d.wrong .key-icon {
+  opacity: 0.6;
 }
 
 @keyframes keyShake {
@@ -338,12 +503,26 @@ const go2d = () => {
 .key-icon {
   position: absolute;
   left: 50%;
-  top: 40%;
+  top: 44%;
   transform: translate(-50%, -50%) rotateX(-24deg) translateZ(14px);
-  font-size: clamp(52px, 15vw, 78px);
+  font-size: min(24cqw, 96px);
   line-height: 1;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
   pointer-events: none;
+}
+
+/* 底部喇叭格栅 */
+.grille {
+  flex-shrink: 0;
+  height: 34px;
+  margin-top: 16px;
+  border-radius: 12px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.16) 0 4px,
+    transparent 4px 10px
+  );
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
 .tip-text {
@@ -357,6 +536,28 @@ const go2d = () => {
   .console-panel {
     gap: 12px;
     padding: 16px;
+  }
+}
+
+/* 矮屏：收起装饰件，把高度让给按键台 */
+@media (max-height: 700px) {
+  .grille {
+    display: none;
+  }
+
+  .marquee {
+    height: 40px;
+    margin-bottom: 10px;
+  }
+
+  .screen {
+    min-height: 84px;
+    margin-bottom: 10px;
+  }
+
+  /* 面板再收一点，底部给提示文字留出空隙 */
+  .console3d {
+    width: min(90cqw, 80cqh, 460px);
   }
 }
 </style>
