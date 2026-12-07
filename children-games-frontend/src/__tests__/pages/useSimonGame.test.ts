@@ -53,6 +53,9 @@ const mountGame = async () => {
   });
   mount(Host);
   await flushPromises();
+  // 开始门：显式开局（真正的「开局」语义 = 按下开始之后）
+  game.beginPlay();
+  await flushPromises();
 };
 
 // 把播放阶段的亮灯顺序抓出来 = 本局序列（从挂机状态直接开始，含 2400ms 首播等待）

@@ -51,6 +51,8 @@ test.describe('抓娃娃机', () => {
       );
     });
     await page.goto('/#/claw');
+    // 开场「准备-开始」门：点开始才放奖品（爪子巡航在门后照常跑）
+    await page.locator('.gate-btn').click();
     await expect(page.locator('.machine')).toBeVisible();
   });
 

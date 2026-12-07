@@ -7,6 +7,13 @@ const page = await browser.newPage();
 await page.setViewport({ width: 390, height: 844 });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const dismissGate = async () => {
+  const btn = await page.$('.gate-btn');
+  if (btn) {
+    await btn.click();
+    await sleep(600);
+  }
+};
 const check = (label, cond) => console.log(`${cond ? '✅' : '❌'} ${label}`);
 
 await page.goto(`${BASE}/#/profiles`, { waitUntil: 'networkidle2', timeout: 30000 });
@@ -55,6 +62,7 @@ const readCols = () =>
 // ═══ 1. 当前关（默认对数）列数 ≤3 ═══
 await page.goto(`${BASE}/#/memory`, { waitUntil: 'networkidle2' });
 await sleep(1800);
+await dismissGate();
 let info = await readCols();
 check(`默认布局：${info.cards} 张 / 每行 ${info.cols} 个（≤3）`, info.cols <= 3);
 await page.screenshot({ path: 'test-results/memory-soft-default.png' });
@@ -74,6 +82,7 @@ await page.goto(`${BASE}/#/`, { waitUntil: 'networkidle2' });
 await sleep(600);
 await page.goto(`${BASE}/#/memory`, { waitUntil: 'networkidle2' });
 await sleep(1800);
+await dismissGate();
 info = await readCols();
 check(`8 对（16 张）：每行 ${info.cols} 个（期望 2），图标变大`, info.cols === 2);
 await page.screenshot({ path: 'test-results/memory-soft-16cards.png' });
@@ -93,6 +102,7 @@ await page.goto(`${BASE}/#/`, { waitUntil: 'networkidle2' });
 await sleep(600);
 await page.goto(`${BASE}/#/memory`, { waitUntil: 'networkidle2' });
 await sleep(1800);
+await dismissGate();
 info = await readCols();
 check(`3 对（6 张）：每行 ${info.cols} 个（期望 3）`, info.cols === 3);
 await page.screenshot({ path: 'test-results/memory-soft-6cards.png' });

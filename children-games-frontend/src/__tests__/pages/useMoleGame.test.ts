@@ -56,6 +56,9 @@ const mountGame = async () => {
   });
   mount(Host);
   await flushPromises();
+  // 开始门：显式开局（真正的「开局」语义 = 按下开始之后）
+  game.beginPlay();
+  await flushPromises();
 };
 
 describe('useMoleGame', () => {

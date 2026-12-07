@@ -180,10 +180,30 @@ export function useMemoryGame() {
     initGame();
   };
 
+  // ─── 开场「准备-开始」门 ────────────────
+  // 挂载后只加载进度与关卡配置（顶栏可显示正确关卡），铺牌与计时延后到点「开始」才执行，
+  // 保证倒计时从孩子按下开始才算。配置是异步加载的，加载完成前就点了开始会记下请求，
+  // 配置就绪后立即开局（tryBegin）。
+  const started = ref(false);
+  let startRequested = false;
+
+  const tryBegin = () => {
+    if (started.value || !startRequested) return;
+    started.value = true;
+    initGame();
+    playVoice('memory_intro', '翻一翻卡片，找出两个一样的图案');
+  };
+
+  const beginPlay = () => {
+    startRequested = true;
+    tryBegin();
+  };
+
   // 系统自动暂停（切后台 / 护眼休息）与用户主动暂停的区分
   let autoPausedByRest = false;
 
   const handlePause = () => {
+    if (!started.value) return;
     if (!paused.value) {
       autoPausedByRest = true;
       pauseGame();
@@ -191,6 +211,7 @@ export function useMemoryGame() {
   };
 
   const handleResume = () => {
+    if (!started.value) return;
     if (autoPausedByRest) {
       autoPausedByRest = false;
       resumeGame();
@@ -315,8 +336,7 @@ export function useMemoryGame() {
     // 续关：从上次通关的关卡继续
     currentLevel.value = await loadStartLevel();
     await applyLevelConfig(currentLevel.value);
-    initGame();
-    playVoice('memory_intro', '翻一翻卡片，找出两个一样的图案');
+    tryBegin();
   });
 
   onUnmounted(() => {
@@ -339,8 +359,10 @@ export function useMemoryGame() {
     gridSize,
     totalCards,
     headerItems,
+    started,
     // 动作
     initGame,
+    beginPlay,
     flipCard,
     pauseGame,
     resumeGame,

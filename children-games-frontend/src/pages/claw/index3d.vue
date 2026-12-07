@@ -43,6 +43,9 @@
     <!-- 自动回退提示 -->
     <div v-if="fallbackTip" class="fallback-tip">此设备 3D 体验不畅，已为你切回 2D 模式～</div>
 
+    <!-- 开场「准备-开始」门：点开始才放奖品并启动倒计时（爪子照常巡航） -->
+    <GameStartGate :show="!started" icon="🧸" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+
     <!-- 游戏结果弹窗 -->
     <ResultModal
       :show="showResult"
@@ -74,6 +77,7 @@ import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { useClawGame } from './useClawGame';
@@ -104,7 +108,9 @@ const {
   collected,
   headerItems,
   statusText,
+  started,
   dropClaw,
+  beginPlay,
   pauseGame,
   resumeGame,
   openLevelSelect,

@@ -20,6 +20,9 @@
       @touchmove="movePaddleTouch"
     />
 
+    <!-- 开场「准备-开始」门：点开始才砌砖并发球 -->
+    <GameStartGate :show="!started" icon="🧱" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+
     <!-- 游戏结果弹窗 -->
     <ResultModal
       :show="showResult"
@@ -59,6 +62,7 @@ import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { shake } from '@/utils/fx';
@@ -245,14 +249,32 @@ const resumeLoop = () => {
 const startGame = () => resumeLoop();
 
 const handlePause = () => {
+  if (!started.value) return;
   pauseLoop();
 };
 
 const handleResume = () => {
+  if (!started.value) return;
   if (!paused.value) resumeLoop();
 };
 
 useGameLifecycle({ onPause: handlePause, onResume: handleResume });
+
+// ─── 开场「准备-开始」门 ────────────────
+// 挂载后只加载进度与关卡配置，砌砖与球循环延后到点「开始」
+const started = ref(false);
+let startRequested = false;
+
+const tryBegin = () => {
+  if (started.value || !startRequested) return;
+  started.value = true;
+  void initGame().then(() => playVoice('brick_intro', '移动球拍接住小球，把砖块全部打掉吧'));
+};
+
+const beginPlay = () => {
+  startRequested = true;
+  tryBegin();
+};
 
 // ─── 手动暂停 ────────────────────────────────
 const pauseGame = () => {
@@ -605,8 +627,7 @@ onMounted(async () => {
   // 续关：从上次通关的关卡继续
   currentLevel.value = await loadStartLevel();
   await applyLevelConfig(currentLevel.value);
-  initGame();
-  playVoice('brick_intro', '移动球拍接住小球，把砖块全部打掉吧');
+  tryBegin();
 });
 
 onUnmounted(() => {

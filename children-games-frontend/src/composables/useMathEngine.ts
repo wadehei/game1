@@ -355,6 +355,7 @@ export function useMathEngine() {
 
   // ── 生命周期集成 ──
   const handlePause = () => {
+    if (!started.value) return;
     if (!paused.value) {
       autoPausedByRest = true;
       pauseGame();
@@ -362,6 +363,7 @@ export function useMathEngine() {
   };
 
   const handleResume = () => {
+    if (!started.value) return;
     if (autoPausedByRest) {
       autoPausedByRest = false;
       resumeGame();
@@ -370,13 +372,29 @@ export function useMathEngine() {
 
   useGameLifecycle({ onPause: handlePause, onResume: handleResume });
 
+  // ─── 开场「准备-开始」门 ────────────────
+  // 挂载后只加载进度与关卡配置，出题与计秒延后到点「开始」（timeCost 从按下那一刻起算）
+  const started = ref(false);
+  let startRequested = false;
+
+  const tryBegin = () => {
+    if (started.value || !startRequested) return;
+    started.value = true;
+    initGame();
+  };
+
+  const beginPlay = () => {
+    startRequested = true;
+    tryBegin();
+  };
+
   const onMountedSetup = async () => {
     sounds.init();
 
     // 续关：从上次通关的关卡继续
     currentLevel.value = await loadStartLevel();
     await applyLevelConfig(currentLevel.value);
-    initGame();
+    tryBegin();
   };
 
   const onUnmountedCleanup = () => {
@@ -399,6 +417,7 @@ export function useMathEngine() {
     paused,
     timeCost,
     finalSeconds,
+    started,
 
     // 游戏状态
     question,
@@ -408,6 +427,7 @@ export function useMathEngine() {
     hintText,
 
     // 方法
+    beginPlay,
     answerQuestion,
     pauseGame,
     resumeGame,

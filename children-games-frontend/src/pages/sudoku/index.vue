@@ -47,6 +47,9 @@
 
     <div class="tip-text">每一行、每一列、每个彩色框里，小动物都不能重复哦！</div>
 
+    <!-- 开场「准备-开始」门：点开始才生成谜盘并启动倒计时 -->
+    <GameStartGate :show="!started" icon="🐾" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+
     <!-- 游戏结果弹窗（通关自动开始下一关） -->
     <ResultModal
       :show="showResult"
@@ -86,6 +89,7 @@ import { defaultLevelConfig } from '@/utils/levelDefaults';
 import { generatePuzzle, findConflicts, type SudokuPuzzle } from '@/utils/sudokuEngine';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { haptic } from '@/utils/haptics';
@@ -333,7 +337,30 @@ const resumeGame = (): void => {
   paused.value = false;
 };
 
-useGameLifecycle({ onPause: () => (paused.value = true), onResume: () => (paused.value = false) });
+// ─── 开场「准备-开始」门 ────────────────
+// 挂载后只加载进度与关卡配置，生成谜盘与倒计时延后到点「开始」
+const started = ref(false);
+let startRequested = false;
+
+const tryBegin = () => {
+  if (started.value || !startRequested) return;
+  started.value = true;
+  initGame();
+};
+
+const beginPlay = () => {
+  startRequested = true;
+  tryBegin();
+};
+
+useGameLifecycle({
+  onPause: () => {
+    if (started.value) paused.value = true;
+  },
+  onResume: () => {
+    if (started.value) paused.value = false;
+  },
+});
 
 const openLevelSelect = (): void => {
   if (!gameEnded) paused.value = true;
@@ -356,7 +383,7 @@ onMounted(async () => {
   sounds.init();
   currentLevel.value = await loadStartLevel();
   await applyLevelConfig(currentLevel.value);
-  initGame();
+  tryBegin();
 });
 
 onUnmounted(() => {

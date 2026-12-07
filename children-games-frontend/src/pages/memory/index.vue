@@ -46,6 +46,9 @@
       </div>
     </div>
 
+    <!-- 开场「准备-开始」门：点开始才铺牌并启动倒计时 -->
+    <GameStartGate :show="!started" icon="🃏" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+
     <!-- 游戏结果弹窗 -->
     <ResultModal
       :show="showResult"
@@ -76,6 +79,7 @@
 import { useRouter } from 'vue-router';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { useMemoryGame } from './useMemoryGame';
@@ -104,6 +108,8 @@ const {
   gridSize,
   totalCards,
   headerItems,
+  started,
+  beginPlay,
   flipCard,
   pauseGame,
   resumeGame,

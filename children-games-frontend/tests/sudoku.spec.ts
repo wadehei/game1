@@ -106,6 +106,8 @@ test.describe('动物数独', () => {
     await mockApis(page);
     await injectAuth(page);
     await page.goto('/#/sudoku');
+    // 开场「准备-开始」门：点开始才生成谜盘
+    await page.locator('.gate-btn').click();
     await expect(page.locator('.sudoku-board')).toBeVisible();
   });
 

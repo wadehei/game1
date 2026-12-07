@@ -57,6 +57,9 @@ const mountGame = async () => {
   });
   mount(Host);
   await flushPromises();
+  // 默认已点开始（绝大多数用例断言的是开局后的状态）
+  game.beginPlay();
+  await flushPromises();
 };
 
 describe('useMemoryGame', () => {
@@ -66,6 +69,27 @@ describe('useMemoryGame', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('开始门前不发牌、倒计时不动；点开始后正常开局', async () => {
+    const Host = defineComponent({
+      setup() {
+        game = useMemoryGame();
+        return () => h('div');
+      },
+    });
+    mount(Host);
+    await flushPromises();
+    expect(game.started.value).toBe(false);
+    expect(game.cards.value).toHaveLength(0); // 配置已加载但尚未发牌
+    const timeLeftBefore = game.timeLeft.value; // 初始占位值（关卡限时在 initGame 时才写入）
+    vi.advanceTimersByTime(3000);
+    expect(game.timeLeft.value).toBe(timeLeftBefore); // 没点开始，倒计时一动不动
+    game.beginPlay();
+    expect(game.started.value).toBe(true);
+    expect(game.cards.value).toHaveLength(4); // L1 pairs=2
+    vi.advanceTimersByTime(2000);
+    expect(game.timeLeft.value).toBe(94); // 从按下开始才起算
   });
 
   it('开局发 pairs×2 张卡，全部背面朝上', async () => {

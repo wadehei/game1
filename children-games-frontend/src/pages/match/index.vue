@@ -69,6 +69,9 @@
 
     <div class="tip-text">点击左边和右边一对好朋友的文字或图片！</div>
 
+    <!-- 开场「准备-开始」门：点开始才生成题目并启动倒计时 -->
+    <GameStartGate :show="!started" icon="🔗" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+
     <!-- 游戏结果弹窗（通关自动开始下一关） -->
     <ResultModal
       :show="showResult"
@@ -106,6 +109,7 @@ import { speak, playVoice } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { floatText, pop } from '@/utils/fx';
@@ -398,11 +402,29 @@ const applyLevelConfig = async (level: number) => {
 const pauseGame = () => (paused.value = true);
 const resumeGame = () => (paused.value = false);
 
+// ─── 开场「准备-开始」门 ────────────────
+// 挂载后只加载进度与关卡配置，生成题目与倒计时延后到点「开始」
+const started = ref(false);
+let startRequested = false;
+
+const tryBegin = () => {
+  if (started.value || !startRequested) return;
+  started.value = true;
+  initGame();
+};
+
+const beginPlay = () => {
+  startRequested = true;
+  tryBegin();
+};
+
 const handlePause = () => {
+  if (!started.value) return;
   paused.value = true;
 };
 
 const handleResume = () => {
+  if (!started.value) return;
   paused.value = false;
 };
 
@@ -430,7 +452,7 @@ onMounted(async () => {
 
   currentLevel.value = await loadStartLevel();
   await applyLevelConfig(currentLevel.value);
-  initGame();
+  tryBegin();
 });
 
 onUnmounted(() => {

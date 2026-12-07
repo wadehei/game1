@@ -253,9 +253,29 @@ export function useClawGame(getRailWidth: () => number) {
     paused.value = false;
   };
 
+  // ─── 开场「准备-开始」门 ────────────────
+  // 挂载后爪子照常巡航（氛围动画），但奖品生成与倒计时延后到点「开始」
+  const started = ref(false);
+  let startRequested = false;
+
+  const tryBegin = () => {
+    if (started.value || !startRequested) return;
+    started.value = true;
+    initGame();
+  };
+
+  const beginPlay = () => {
+    startRequested = true;
+    tryBegin();
+  };
+
   useGameLifecycle({
-    onPause: () => (paused.value = true),
-    onResume: () => (paused.value = false),
+    onPause: () => {
+      if (started.value) paused.value = true;
+    },
+    onResume: () => {
+      if (started.value) paused.value = false;
+    },
   });
 
   const openLevelSelect = (): void => {
@@ -280,7 +300,7 @@ export function useClawGame(getRailWidth: () => number) {
     startLoop();
     currentLevel.value = await loadStartLevel();
     await applyLevelConfig(currentLevel.value);
-    initGame();
+    tryBegin();
   });
 
   onUnmounted(() => {
@@ -310,9 +330,11 @@ export function useClawGame(getRailWidth: () => number) {
     levelConfig,
     headerItems,
     statusText,
+    started,
     // 动作
     dropClaw,
     initGame,
+    beginPlay,
     pauseGame,
     resumeGame,
     openLevelSelect,

@@ -223,10 +223,28 @@ export function useMoleGame() {
     initGame();
   };
 
+  // ─── 开场「准备-开始」门 ────────────────
+  // 挂载后只加载进度与关卡配置，生成地鼠与计时延后到点「开始」；配置未就绪就点了开始会记下请求
+  const started = ref(false);
+  let startRequested = false;
+
+  const tryBegin = () => {
+    if (started.value || !startRequested) return;
+    started.value = true;
+    initGame();
+    playVoice('mole_intro', '打地鼠咯！小兔子是好朋友，不能打哦');
+  };
+
+  const beginPlay = () => {
+    startRequested = true;
+    tryBegin();
+  };
+
   // 系统自动暂停（切后台 / 护眼休息）与用户主动暂停的区分
   let autoPausedByRest = false;
 
   const handlePause = () => {
+    if (!started.value) return;
     if (!paused.value) {
       autoPausedByRest = true;
       pauseGame();
@@ -234,6 +252,7 @@ export function useMoleGame() {
   };
 
   const handleResume = () => {
+    if (!started.value) return;
     if (autoPausedByRest) {
       autoPausedByRest = false;
       resumeGame();
@@ -302,8 +321,7 @@ export function useMoleGame() {
     // 续关：从上次通关的关卡继续
     currentLevel.value = await loadStartLevel();
     await applyLevelConfig(currentLevel.value);
-    initGame();
-    playVoice('mole_intro', '打地鼠咯！小兔子是好朋友，不能打哦');
+    tryBegin();
   });
 
   onUnmounted(() => {
@@ -326,7 +344,9 @@ export function useMoleGame() {
     holes,
     levelConfig,
     headerItems,
+    started,
     // 动作
+    beginPlay,
     whack,
     pauseGame,
     resumeGame,

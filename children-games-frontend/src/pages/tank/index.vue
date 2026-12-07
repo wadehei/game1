@@ -55,6 +55,14 @@
       </div>
     </div>
 
+    <!-- 开场「准备-开始」门：点开始才生成敌坦克并启动循环 -->
+    <GameStartGate
+      :show="!engine.started.value"
+      icon="🚀"
+      :title="`第 ${engine.currentLevel.value} 关`"
+      @begin="engine.beginPlay"
+    />
+
     <!-- 游戏结果弹窗 -->
     <ResultModal
       :show="engine.showResult.value"
@@ -91,6 +99,7 @@ import { useRouter } from 'vue-router';
 import { useTankEngine } from '@/composables/useTankEngine';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 
@@ -108,7 +117,7 @@ const headerItems = computed(() => [
 // ── 键盘控制 ──
 const handleKeyDown = (e: KeyboardEvent) => {
   if (e.repeat) return;
-  if (engine.paused.value) return;
+  if (!engine.started.value || engine.paused.value) return;
   switch (e.key) {
     case 'ArrowLeft':
     case 'a':

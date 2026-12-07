@@ -625,16 +625,36 @@ export function useTankEngine() {
 
   // ── 事件监听 ──
   const handleVisibilityChange = () => {
+    if (!started.value) return;
     if (document.hidden) pauseLoop();
     else resumeLoop();
   };
 
   const handleRestPause = () => {
-    if (!gameEnded) pauseLoop();
+    if (!started.value || gameEnded) return;
+    pauseLoop();
   };
 
   const handleRestResume = () => {
+    if (!started.value) return;
     if (!paused.value) resumeLoop();
+  };
+
+  // ─── 开场「准备-开始」门 ────────────────
+  // 挂载后只加载进度与关卡配置，敌坦克与游戏循环延后到点「开始」
+  const started = ref(false);
+  let startRequested = false;
+
+  const tryBegin = () => {
+    if (started.value || !startRequested) return;
+    started.value = true;
+    initGame();
+    playVoice('tank_intro', '左右移动坦克，打败坏坦克');
+  };
+
+  const beginPlay = () => {
+    startRequested = true;
+    tryBegin();
   };
 
   const addEventListeners = () => {
@@ -712,8 +732,7 @@ export function useTankEngine() {
     addEventListeners();
     currentLevel.value = await loadStartLevel();
     await applyLevelConfig(currentLevel.value);
-    initGame();
-    playVoice('tank_intro', '左右移动坦克，打败坏坦克');
+    tryBegin();
   };
 
   const onUnmountedCleanup = () => {
@@ -731,10 +750,12 @@ export function useTankEngine() {
     stars,
     showLevelSelect,
     paused,
+    started,
     playerHitFlash,
     imagesLoaded,
     levelConfig,
     // 方法
+    beginPlay,
     initGame,
     fire,
     moveLeft,

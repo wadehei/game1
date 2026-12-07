@@ -71,6 +71,14 @@
       🔄 没有可以消除的啦，帮你重新洗牌～
     </div>
 
+    <!-- 开场「准备-开始」门：棋盘已就绪（无计时），门负责挡输入与开场仪式 -->
+    <GameStartGate
+      :show="!started"
+      icon="🍬"
+      :title="`第 ${engine.currentLevel.value} 关`"
+      @begin="started = true"
+    />
+
     <!-- 结果弹窗 -->
     <ResultModal
       :show="engine.showResult.value"
@@ -107,18 +115,22 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMatch3Engine } from '@/composables/useMatch3Engine';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 
 const router = useRouter();
 const engine = useMatch3Engine();
+
+// 消消乐无倒计时：开始门只挡输入，棋盘在门后就绪可见
+const started = ref(false);
 
 onMounted(async () => {
   // 默认模式：家长中心设为 3D 或本游戏上次切到 3D → 直接进 3D 版

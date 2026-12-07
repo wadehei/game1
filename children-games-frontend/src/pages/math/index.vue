@@ -90,6 +90,14 @@
       </button>
     </div>
 
+    <!-- 开场「准备-开始」门：点开始才出题并起表（用时从按下那刻起算） -->
+    <GameStartGate
+      :show="!engine.started.value"
+      icon="👾"
+      :title="`第 ${engine.currentLevel.value} 关`"
+      @begin="engine.beginPlay"
+    />
+
     <!-- 游戏结果弹窗 -->
     <ResultModal
       :show="engine.showResult.value"
@@ -129,6 +137,7 @@ import { floatText, shake } from '@/utils/fx';
 import { haptic } from '@/utils/haptics';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 

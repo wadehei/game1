@@ -20,6 +20,9 @@
       @touchmove="moveBasketTouch"
     />
 
+    <!-- 开场「准备-开始」门：点开始才加载图片资源并启动游戏循环 -->
+    <GameStartGate :show="!started" icon="🍎" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+
     <!-- 游戏结果弹窗 -->
     <ResultModal
       :show="showResult"
@@ -59,6 +62,7 @@ import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import appleSvg from '@/static/images/games/fruit/apple.svg';
@@ -210,14 +214,32 @@ const resumeLoop = () => {
 const startGame = () => resumeLoop();
 
 const handlePause = () => {
+  if (!started.value) return;
   pauseLoop();
 };
 
 const handleResume = () => {
+  if (!started.value) return;
   if (!paused.value) resumeLoop();
 };
 
 useGameLifecycle({ onPause: handlePause, onResume: handleResume });
+
+// ─── 开场「准备-开始」门 ────────────────
+// 挂载后只加载进度与关卡配置，图片资源与游戏循环延后到点「开始」（掉水果从按下那刻才开始）
+const started = ref(false);
+let startRequested = false;
+
+const tryBegin = () => {
+  if (started.value || !startRequested) return;
+  started.value = true;
+  void initGame().then(() => playVoice('fruit_intro', '移动篮子，接住水果，小心炸弹哦'));
+};
+
+const beginPlay = () => {
+  startRequested = true;
+  tryBegin();
+};
 
 // ─── 手动暂停 ────────────────────────────────
 const pauseGame = () => {
@@ -598,8 +620,7 @@ onMounted(async () => {
   // 续关：从上次通关的关卡继续
   currentLevel.value = await loadStartLevel();
   await applyLevelConfig(currentLevel.value);
-  initGame();
-  playVoice('fruit_intro', '移动篮子，接住水果，小心炸弹哦');
+  tryBegin();
 });
 
 onUnmounted(() => {

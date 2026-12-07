@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import MemoryGame from '@/pages/memory/index.vue';
 
@@ -92,6 +92,19 @@ describe('MemoryGame', () => {
     vi.clearAllMocks();
   });
 
+  /** 开始门：点「开始」并等挂载初始化完成（发牌是异步引导 + beginPlay 后才有） */
+  const beginAndWait = async (wrapper: ReturnType<typeof mount>) => {
+    await flushPromises();
+    const gate = wrapper.find('.gate-btn');
+    if (gate.exists()) {
+      await gate.trigger('click');
+      await flushPromises();
+    }
+    await vi.waitFor(() => {
+      expect(wrapper.findAll('.card').length).toBeGreaterThan(0);
+    });
+  };
+
   it('renders memory game page', () => {
     const wrapper = mount(MemoryGame);
     expect(wrapper.find('.memory-game').exists()).toBe(true);
@@ -102,22 +115,27 @@ describe('MemoryGame', () => {
     expect(wrapper.find('.game-board').exists()).toBe(true);
   });
 
+  it('挂载后先显示开始门，点击开始才发牌', async () => {
+    const wrapper = mount(MemoryGame);
+    await flushPromises();
+    expect(wrapper.find('.start-gate').exists()).toBe(true);
+    expect(wrapper.findAll('.card').length).toBe(0);
+    await wrapper.find('.gate-btn').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.start-gate').exists()).toBe(false);
+    expect(wrapper.findAll('.card').length).toBeGreaterThan(0);
+  });
+
   it('renders game cards after initialization', async () => {
     const wrapper = mount(MemoryGame);
-    // Wait for onMounted to finish initializing cards
-    await vi.waitFor(() => {
-      const cards = wrapper.findAll('.card');
-      expect(cards.length).toBeGreaterThan(0);
-    });
+    await beginAndWait(wrapper);
     const cards = wrapper.findAll('.card');
     expect(cards.length % 2).toBe(0); // Even number of cards (pairs)
   });
 
   it('all cards start face down (not flipped)', async () => {
     const wrapper = mount(MemoryGame);
-    await vi.waitFor(() => {
-      expect(wrapper.findAll('.card').length).toBeGreaterThan(0);
-    });
+    await beginAndWait(wrapper);
     const cards = wrapper.findAll('.card');
     cards.forEach((card) => {
       expect(card.classes()).not.toContain('flipped');
@@ -127,9 +145,7 @@ describe('MemoryGame', () => {
 
   it('flips card when clicked', async () => {
     const wrapper = mount(MemoryGame);
-    await vi.waitFor(() => {
-      expect(wrapper.findAll('.card').length).toBeGreaterThan(0);
-    });
+    await beginAndWait(wrapper);
     const cards = wrapper.findAll('.card');
     await cards[0].trigger('click');
     expect(cards[0].classes()).toContain('flipped');

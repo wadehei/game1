@@ -56,6 +56,14 @@
     <!-- 自动回退提示 -->
     <div v-if="fallbackTip" class="fallback-tip">此设备 3D 体验不畅，已为你切回 2D 模式～</div>
 
+    <!-- 开场「准备-开始」门：棋盘已就绪（无计时），门负责挡输入与开场仪式 -->
+    <GameStartGate
+      :show="!started"
+      icon="🍬"
+      :title="`第 ${engine.currentLevel.value} 关`"
+      @begin="started = true"
+    />
+
     <!-- 结果弹窗 -->
     <ResultModal
       :show="engine.showResult.value"
@@ -97,6 +105,7 @@ import { useRouter } from 'vue-router';
 import { useMatch3Engine } from '@/composables/useMatch3Engine';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { createMatch3Board3D, type Match3Board3D } from './match3d';
@@ -109,6 +118,9 @@ const engine = useMatch3Engine();
 const containerRef = ref<HTMLElement | null>(null);
 const loading = ref(true);
 const fallbackTip = ref(false);
+
+// 消消乐无倒计时：开始门只挡输入，棋盘在门后就绪可见
+const started = ref(false);
 
 let board3d: Match3Board3D | null = null;
 let fpsGuard: FpsGuard | null = null;

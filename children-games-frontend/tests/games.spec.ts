@@ -1,8 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// 通用辅助函数
-const waitForGameInit = (page: any, timeout = 1500) => page.waitForTimeout(timeout);
-
 /**
  * 游戏页访问前置：路由守卫要求登录（无 token 跳 profiles），
  * 必须先 mock 用户/进度接口并注入 token，否则本文件所有用例必挂
@@ -31,6 +28,19 @@ async function setupGameAccess(page: Page) {
     );
   });
 }
+
+/**
+ * 等页面就绪 + 点掉开场「准备-开始」门（像真实用户一样点「开始」）。
+ * 门未出现的页面（如斗地主有自己的开始按钮）自动跳过。
+ */
+const waitForGameInit = async (page: any, timeout = 1500) => {
+  await page.waitForTimeout(timeout);
+  const gate = page.locator('.gate-btn');
+  if (await gate.isVisible().catch(() => false)) {
+    await gate.click();
+    await page.waitForTimeout(600);
+  }
+};
 
 test.describe('儿童游戏乐园 - 全游戏测试', () => {
   test.beforeEach(async ({ page }) => {
@@ -94,6 +104,12 @@ test.describe('儿童游戏乐园 - 全游戏测试', () => {
       await waitForGameInit(page);
       await page.locator('button[title="切换 3D 模式"]').click();
       await expect(page).toHaveURL(/memory-3d/);
+      // 3D 页有自己的开始门，先点掉再切回
+      const gate = page.locator('.gate-btn');
+      if (await gate.isVisible().catch(() => false)) {
+        await gate.click();
+        await page.waitForTimeout(400);
+      }
       await page.locator('button[title="切换 2D 模式"]').click();
       await expect(page).toHaveURL(/#\/memory$/);
       await expect(page.locator('text=关卡')).toBeVisible();

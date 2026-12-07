@@ -236,8 +236,26 @@ export function useSimonGame() {
     initGame();
   };
 
+  // ─── 开场「准备-开始」门 ────────────────
+  // 挂载后只加载进度与关卡配置，序列生成与播放延后到点「开始」；配置未就绪就点了开始会记下请求
+  const started = ref(false);
+  let startRequested = false;
+
+  const tryBegin = () => {
+    if (started.value || !startRequested) return;
+    started.value = true;
+    initGame();
+    playVoice('simon_intro', '记住闪光的顺序，然后跟着点');
+  };
+
+  const beginPlay = () => {
+    startRequested = true;
+    tryBegin();
+  };
+
   // 切后台 / 护眼休息：取消播放，回来后重播当前序列
   const handlePause = () => {
+    if (!started.value) return;
     clearPlayback();
     if (!gameEnded) {
       phase.value = 'ready';
@@ -245,6 +263,7 @@ export function useSimonGame() {
   };
 
   const handleResume = () => {
+    if (!started.value) return;
     if (!gameEnded && !showResult.value && !paused.value) {
       playSequence();
     }
@@ -274,8 +293,7 @@ export function useSimonGame() {
     // 续关：从上次通关的关卡继续
     currentLevel.value = await loadStartLevel();
     await applyLevelConfig(currentLevel.value);
-    initGame();
-    playVoice('simon_intro', '记住闪光的顺序，然后跟着点');
+    tryBegin();
   });
 
   onUnmounted(() => {
@@ -299,7 +317,9 @@ export function useSimonGame() {
     levelConfig,
     headerItems,
     statusText,
+    started,
     // 动作
+    beginPlay,
     tapPad,
     openLevelSelect,
     chooseLevel,

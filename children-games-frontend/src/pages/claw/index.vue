@@ -59,6 +59,9 @@
 
     <div class="tip-text">爪子左右移动，看准了按「抓！」——把小礼物都抓出来吧！</div>
 
+    <!-- 开场「准备-开始」门：点开始才放奖品并启动倒计时（爪子照常巡航） -->
+    <GameStartGate :show="!started" icon="🧸" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+
     <!-- 游戏结果弹窗（通关自动开始下一关） -->
     <ResultModal
       :show="showResult"
@@ -90,6 +93,7 @@ import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
+import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { useClawGame } from './useClawGame';
@@ -124,7 +128,9 @@ const {
   collectedPrizes,
   headerItems,
   statusText,
+  started,
   dropClaw,
+  beginPlay,
   pauseGame,
   resumeGame,
   openLevelSelect,
