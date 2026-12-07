@@ -17,14 +17,16 @@
 
     <!-- 状态栏 -->
     <div class="m3-status">
-      <span class="m3-chip score"
-        >⭐ {{ engine.score.value }} / {{ engine.targetScore.value }}</span
+      <span class="m3-chip score">
+        <span class="chip-icon"><EmojiText text="⭐" /></span> {{ engine.score.value }} /
+        {{ engine.targetScore.value }}</span
       >
-      <span class="m3-chip moves" :class="{ danger: engine.movesLeft.value <= 5 }"
-        >👣 剩余步数 {{ engine.movesLeft.value }}</span
+      <span class="m3-chip moves" :class="{ danger: engine.movesLeft.value <= 5 }">
+        <span class="chip-icon"><EmojiText text="👣" /></span> 剩余步数
+        {{ engine.movesLeft.value }}</span
       >
-      <span v-if="engine.combo.value > 1" class="m3-chip combo"
-        >🔥 连击 ×{{ engine.combo.value }}</span
+      <span v-if="engine.combo.value > 1" class="m3-chip combo">
+        <span class="chip-icon"><EmojiText text="🔥" /></span> 连击 ×{{ engine.combo.value }}</span
       >
     </div>
 
@@ -60,7 +62,7 @@
         "
         @click="engine.tapCell(cell.r, cell.c)"
       >
-        {{ engine.theme.value[cell.kind] }}
+        <EmojiText :text="engine.theme.value[cell.kind]" />
       </button>
     </div>
 
@@ -68,7 +70,7 @@
 
     <!-- 洗牌提示 -->
     <div v-if="engine.shuffleTip.value" class="shuffle-tip">
-      🔄 没有可以消除的啦，帮你重新洗牌～
+      <EmojiText text="🔄" /> 没有可以消除的啦，帮你重新洗牌～
     </div>
 
     <!-- 开场「准备-开始」门：棋盘已就绪（无计时），门负责挡输入与开场仪式 -->
@@ -125,6 +127,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 
 const router = useRouter();
 const engine = useMatch3Engine();
@@ -202,6 +205,13 @@ const go3d = () => {
   box-shadow: 0 2px 6px rgba(107, 79, 42, 0.12);
 }
 
+/* 状态条里的小图标：插画四周留白大，字号给大一些 */
+.chip-icon {
+  font-size: 22px;
+  line-height: 1;
+  vertical-align: -4px;
+}
+
 .m3-chip.combo {
   background: #ffe3b8;
   color: #c25705;
@@ -273,7 +283,7 @@ const go3d = () => {
   border: none;
   border-radius: 10px;
   background: var(--m3-bg, #fff8ee);
-  font-size: clamp(18px, 4.6vw, 26px);
+  font-size: clamp(21px, 5.3vw, 30px);
   line-height: 1;
   display: flex;
   align-items: center;

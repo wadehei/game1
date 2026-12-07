@@ -17,7 +17,7 @@
 
     <!-- 状态提示 -->
     <div class="status-bar">
-      <span class="status-text">{{ statusText }}</span>
+      <span class="status-text"><EmojiText :text="statusText" /></span>
     </div>
 
     <!-- 3D 街机面板：四枚厚实按键立在斜面上 -->
@@ -31,7 +31,7 @@
             :class="[pad.color, { lit: litPad === pad.id, wrong: wrongPad === pad.id }]"
             @pointerdown.stop.prevent="tapPad(pad.id)"
           >
-            <span class="key-icon">{{ pad.emoji }}</span>
+            <EmojiText class="key-icon" :text="pad.emoji" />
           </div>
         </div>
         <div class="console-front" aria-hidden="true"></div>
@@ -76,6 +76,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { useSimonGame, PADS } from './useSimonGame';
 import { setGameMode } from '@/utils/modePreference';
 
@@ -339,7 +340,7 @@ const go2d = () => {
   left: 50%;
   top: 40%;
   transform: translate(-50%, -50%) rotateX(-24deg) translateZ(14px);
-  font-size: clamp(38px, 11vw, 56px);
+  font-size: clamp(52px, 15vw, 78px);
   line-height: 1;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
   pointer-events: none;

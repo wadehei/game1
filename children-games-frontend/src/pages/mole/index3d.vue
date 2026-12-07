@@ -32,10 +32,15 @@
                 :class="[hole.kind, hole.state, { tempt: hole.kind === 'bunny' }]"
                 @pointerdown.stop.prevent="whack(index)"
               >
-                <span class="critter-body" aria-hidden="true"></span>
-                <span class="critter-face">{{ hole.kind === 'bunny' ? '🐰' : '🐹' }}</span>
-                <span v-if="hole.state === 'whacked'" class="hammer">🔨</span>
-                <span v-if="hole.state === 'whacked'" class="hit-effect">💥</span>
+                <EmojiText
+                  class="critter-face"
+                  :text="hole.kind === 'bunny' ? '🐰' : '🐹'"
+                  :variant="hole.state === 'whacked' ? 'dizzy' : undefined"
+                />
+                <span v-if="hole.state === 'whacked'" class="hammer"><EmojiText text="🔨" /></span>
+                <span v-if="hole.state === 'whacked'" class="hit-effect"
+                  ><EmojiText text="💥"
+                /></span>
               </div>
             </div>
           </div>
@@ -77,6 +82,7 @@ import { useRouter } from 'vue-router';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { useMoleGame } from './useMoleGame';
@@ -250,6 +256,8 @@ const go2d = () => {
 .hole {
   position: relative;
   aspect-ratio: 1;
+  /* 容器查询单位：地鼠插画尺寸跟随洞口宽度 */
+  container-type: inline-size;
 }
 
 /* 洞口土圈：微微凸起的环形边 */
@@ -307,23 +315,6 @@ const go2d = () => {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 地鼠圆滚滚的身体（纯色+暗部，低多边形思路） */
-.critter-body {
-  position: absolute;
-  bottom: 0;
-  width: 88%;
-  height: 78%;
-  border-radius: 46% 46% 40% 40%;
-  background: radial-gradient(ellipse at 50% 30%, #c99b62 0%, #a97b48 70%, #8a5f34 100%);
-  box-shadow:
-    inset -6px -8px 12px rgba(90, 55, 20, 0.45),
-    0 4px 8px rgba(20, 40, 10, 0.35);
-}
-
-.critter.bunny .critter-body {
-  background: radial-gradient(ellipse at 50% 30%, #f5f0ea 0%, #e3d9cd 70%, #c4b8a8 100%);
-}
-
 /* 地鼠冒头：带一点向后仰的立体感 */
 .critter.up {
   animation: critterRise3d 0.22s cubic-bezier(0.25, 1.4, 0.5, 1) forwards;
@@ -362,9 +353,9 @@ const go2d = () => {
 .critter-face {
   position: relative;
   z-index: 1;
-  font-size: clamp(34px, 9vw, 52px);
+  /* 插画自带身体：比地鼠点击盒更宽，冒头时占满洞口上半圈（多余的被活动井裁掉） */
+  font-size: 76cqw;
   line-height: 1;
-  padding-bottom: 8%;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
 }
 
@@ -373,7 +364,7 @@ const go2d = () => {
   position: absolute;
   right: -8px;
   top: -16px;
-  font-size: 32px;
+  font-size: 40cqw;
   transform-origin: 85% 85%;
   animation: hammerSmack 0.28s ease-out forwards;
   pointer-events: none;
@@ -398,7 +389,7 @@ const go2d = () => {
 .hit-effect {
   position: absolute;
   top: 20%;
-  font-size: 30px;
+  font-size: 46cqw;
   animation: hitPop 0.25s ease-out forwards;
 }
 

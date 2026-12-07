@@ -15,11 +15,15 @@
       <div class="battle-tip-line">💬 房间内可文字/表情/语音聊天</div>
       <div class="battle-tip-line">🔒 积分仅站内娱乐，随账号永久跟随</div>
     </div>
-    <button class="go-battle-btn" @click="$emit('enter')">⚔️ 进入对战大厅</button>
+    <button class="go-battle-btn" @click="$emit('enter')">
+      <EmojiText text="⚔️" /> 进入对战大厅
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmojiText from '@/components/EmojiText.vue';
+
 defineEmits<{
   enter: [];
 }>();

@@ -17,7 +17,7 @@
 
     <!-- 状态提示 -->
     <div class="status-bar">
-      <span class="status-text">{{ statusText }}</span>
+      <span class="status-text"><EmojiText :text="statusText" /></span>
     </div>
 
     <!-- 四色音块 -->
@@ -29,7 +29,7 @@
         :class="[pad.color, { lit: litPad === pad.id, wrong: wrongPad === pad.id }]"
         @pointerdown.stop.prevent="onTapPad(pad.id)"
       >
-        <span class="pad-icon">{{ pad.emoji }}</span>
+        <EmojiText class="pad-icon" :text="pad.emoji" />
       </div>
     </div>
 
@@ -71,6 +71,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { useSimonGame, PADS } from './useSimonGame';
 import { onMounted } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
@@ -285,7 +286,7 @@ onMounted(() => {
 }
 
 .pad-icon {
-  font-size: clamp(40px, 11vw, 58px);
+  font-size: clamp(56px, 15.5vw, 82px);
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
 }
 

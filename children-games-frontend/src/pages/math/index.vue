@@ -12,11 +12,16 @@
     />
 
     <!-- 计时展示 -->
-    <div class="timer-bar">⏱️ {{ engine.timeCost.value }} 秒</div>
+    <div class="timer-bar"><EmojiText :text="`⏱️ ${engine.timeCost.value} 秒`" /></div>
 
-    <!-- 小怪兽 + 题目 -->
+    <!-- 小怪兽 + 题目（怪兽表情随答题状态切换：idle / happy / shake） -->
     <div class="monster-area">
-      <div class="monster" :class="engine.monsterState.value">👾</div>
+      <EmojiText
+        class="monster"
+        :class="engine.monsterState.value"
+        text="👾"
+        :variant="engine.monsterState.value"
+      />
       <div class="bubble">{{ engine.hintText.value }}</div>
     </div>
 
@@ -24,10 +29,11 @@
     <div class="visual-area">
       <template v-if="engine.question.value.mode === 'count'">
         <div class="apple-group">
-          <span
+          <EmojiText
             v-for="n in engine.question.value.countA"
             :key="n"
             class="apple"
+            :text="engine.question.value.icon"
             :style="{
               '--math-icon-size':
                 engine.question.value.countA <= 3
@@ -36,16 +42,16 @@
                     ? '52px'
                     : '44px',
             }"
-            >{{ engine.question.value.icon }}</span
-          >
+          />
         </div>
       </template>
       <template v-else>
         <div class="apple-group">
-          <span
+          <EmojiText
             v-for="n in engine.question.value.countA"
             :key="'a' + n"
             class="apple"
+            :text="engine.question.value.icon"
             :style="{
               '--math-icon-size':
                 engine.question.value.countA <= 3
@@ -54,15 +60,15 @@
                     ? '52px'
                     : '44px',
             }"
-            >{{ engine.question.value.icon }}</span
-          >
+          />
         </div>
         <span class="math-sign">{{ engine.question.value.subtract ? '-' : '+' }}</span>
         <div class="apple-group">
-          <span
+          <EmojiText
             v-for="n in engine.question.value.countB"
             :key="'b' + n"
             class="apple"
+            :text="engine.question.value.icon"
             :style="{
               '--math-icon-size':
                 engine.question.value.countB <= 3
@@ -72,8 +78,7 @@
                     : '44px',
               opacity: engine.question.value.subtract ? 0.25 : 1,
             }"
-            >{{ engine.question.value.icon }}</span
-          >
+          />
         </div>
       </template>
     </div>
@@ -140,6 +145,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 
 const router = useRouter();
 const engine = useMathEngine();
@@ -236,7 +242,7 @@ onUnmounted(() => {
 }
 
 .monster {
-  font-size: 76px;
+  font-size: 104px;
   line-height: 1.1;
   filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.25));
 }
@@ -342,7 +348,8 @@ onUnmounted(() => {
 }
 
 .apple {
-  font-size: var(--math-icon-size, 30px);
+  /* 插画四周留白比 emoji 大：在档位字号上放大 1.3 倍补回视觉尺寸 */
+  font-size: calc(var(--math-icon-size, 30px) * 1.3);
   line-height: 1;
   animation: appleIn 0.3s ease backwards;
 }
@@ -414,7 +421,7 @@ onUnmounted(() => {
   }
 
   .apple {
-    font-size: 26px;
+    font-size: calc(var(--math-icon-size, 26px) * 1.15);
   }
 }
 </style>

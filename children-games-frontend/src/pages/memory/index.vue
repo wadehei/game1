@@ -40,7 +40,7 @@
             <img :src="getAnimalImage(card.emoji)" class="card-image" alt="animal" />
           </div>
           <div class="card-back">
-            <span class="card-question">⭐</span>
+            <EmojiText class="card-question" text="⭐" />
           </div>
         </div>
       </div>
@@ -82,6 +82,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
 import { onMounted, watch } from 'vue';
@@ -342,7 +343,7 @@ onMounted(() => {
 }
 
 .card-question {
-  font-size: clamp(28px, 12vmin, 56px);
+  font-size: clamp(38px, 16vmin, 74px);
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
 }
 </style>

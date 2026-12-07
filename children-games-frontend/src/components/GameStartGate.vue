@@ -1,7 +1,8 @@
 <template>
   <div v-if="show" class="start-gate" role="dialog" aria-label="游戏开始门">
     <div class="gate-card">
-      <span class="gate-icon" aria-hidden="true">{{ icon }}</span>
+      <!-- 游戏图标：有插画的 emoji 显示插画（如 🐹），否则原样显示 -->
+      <EmojiText class="gate-icon" :text="icon" aria-hidden="true" />
       <span v-if="title" class="gate-title">{{ title }}</span>
       <button ref="btnRef" class="gate-btn" type="button" @click="onBegin">
         <span class="gate-btn-icon" aria-hidden="true">▶</span>
@@ -14,6 +15,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { soundManager } from '@/utils/sound';
 import { haptic } from '@/utils/haptics';
 
@@ -28,7 +30,7 @@ import { haptic } from '@/utils/haptics';
 const props = withDefaults(
   defineProps<{
     show: boolean;
-    /** 游戏图标（emoji），如 🐹 */
+    /** 游戏图标（emoji，有插画时显示插画），如 🐹 */
     icon: string;
     /** 顶部小标题，如「第 3 关」 */
     title?: string;
@@ -90,7 +92,7 @@ watch(
 }
 
 .gate-icon {
-  font-size: clamp(64px, 18vmin, 110px);
+  font-size: clamp(88px, 26vmin, 160px);
   line-height: 1.1;
   filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.35));
   animation: gateFloat 2.6s ease-in-out infinite;

@@ -17,15 +17,16 @@
     <div class="header-items">
       <div v-for="(item, index) in items" :key="item.label" class="header-item">
         <span class="label">{{ item.label }}</span>
+        <!-- 数值里的 emoji（如生命 ❤️❤️❤️）由 EmojiText 换成统一插画，文字数字原样输出 -->
         <span
           v-if="index === 0 && levelSelectable"
           class="value value-clickable"
           :class="item.valueClass"
           title="点击选择关卡"
           @click="$emit('selectLevel')"
-          >{{ item.value }}</span
-        >
-        <span v-else class="value" :class="item.valueClass">{{ item.value }}</span>
+          ><EmojiText :text="item.value"
+        /></span>
+        <span v-else class="value" :class="item.valueClass"><EmojiText :text="item.value" /></span>
       </div>
     </div>
 
@@ -73,6 +74,8 @@
 </template>
 
 <script setup lang="ts">
+import EmojiText from '@/components/EmojiText.vue';
+
 interface HeaderItem {
   label: string;
   value: string | number;
@@ -146,6 +149,11 @@ defineEmits<{
   font-weight: 800;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
+}
+
+/* 数值里的插画（红心等）：画布四周留白，放大 1.25 倍与数字等高 */
+.value :deep(.game-art) {
+  font-size: 1.25em;
 }
 
 /* 关卡值 = 选关入口：做成小胶囊，孩子/家长一眼看出能点 */

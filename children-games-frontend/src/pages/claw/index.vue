@@ -29,7 +29,7 @@
           :class="{ dropping: isDropping, holding: isHolding }"
           :style="{ left: clawX * 100 + '%', top: clawY + 'px', '--rope': clawY + 'px' }"
         >
-          <div class="claw-arm">🪝</div>
+          <div class="claw-arm"><EmojiText text="🪝" /></div>
         </div>
       </div>
       <!-- 奖品台 -->
@@ -42,14 +42,17 @@
           :style="{ left: prize.x * 100 + '%' }"
           :disabled="prize.grabbed"
         >
-          {{ prize.emoji }}
+          <EmojiText :text="prize.emoji" />
         </button>
       </div>
       <!-- 出口 -->
       <div class="chute">
-        <span v-for="(p, i) in collectedPrizes.slice(-6)" :key="i" class="chute-prize">{{
-          p
-        }}</span>
+        <EmojiText
+          v-for="(p, i) in collectedPrizes.slice(-6)"
+          :key="i"
+          class="chute-prize"
+          :text="p"
+        />
       </div>
       <!-- 抓取按钮 -->
       <button class="drop-btn" :disabled="isDropping || showResult || paused" @click="dropClaw">
@@ -96,6 +99,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { useClawGame } from './useClawGame';
 import { onMounted } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
@@ -254,7 +258,7 @@ onMounted(() => {
 }
 
 .claw-arm {
-  font-size: 38px;
+  font-size: 52px;
   line-height: 1;
   filter: drop-shadow(0 3px 4px rgba(160, 90, 125, 0.35));
 }
@@ -277,7 +281,7 @@ onMounted(() => {
   position: absolute;
   bottom: 8px;
   transform: translateX(-50%);
-  font-size: 40px;
+  font-size: 52px;
   line-height: 1;
   background: none;
   border: none;
@@ -303,7 +307,7 @@ onMounted(() => {
 }
 
 .chute-prize {
-  font-size: 20px;
+  font-size: 26px;
 }
 
 /* ── 抓取按钮 ── */

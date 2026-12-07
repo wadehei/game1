@@ -39,7 +39,7 @@
               <img :src="getAnimalImage(card.emoji)" class="card-image" alt="animal" />
             </div>
             <div class="card-face card-back">
-              <span class="back-emblem">⭐</span>
+              <EmojiText class="back-emblem" text="⭐" />
             </div>
           </div>
           <div class="card-shadow" aria-hidden="true"></div>
@@ -83,6 +83,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
 import { setGameMode } from '@/utils/modePreference';
@@ -337,7 +338,7 @@ const go2d = () => {
 }
 
 .back-emblem {
-  font-size: clamp(26px, 10vmin, 48px);
+  font-size: clamp(42px, 16vmin, 80px);
   filter: drop-shadow(0 3px 4px rgba(30, 16, 66, 0.55));
 }
 

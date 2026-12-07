@@ -41,9 +41,9 @@
           @click="tapItem(item, 'left', $event)"
         >
           <span v-if="item.emojiCount" class="emoji-count">
-            <span v-for="n in item.emojiCount" :key="n">{{ item.emoji }}</span>
+            <EmojiText v-for="n in item.emojiCount" :key="n" :text="item.emoji" />
           </span>
-          <span v-else-if="item.emoji" class="item-emoji">{{ item.emoji }}</span>
+          <EmojiText v-else-if="item.emoji" class="item-emoji" :text="item.emoji" />
           <span v-else class="item-text">{{ item.text }}</span>
         </button>
       </div>
@@ -59,9 +59,9 @@
           @click="tapItem(item, 'right', $event)"
         >
           <span v-if="item.emojiCount" class="emoji-count">
-            <span v-for="n in item.emojiCount" :key="n">{{ item.emoji }}</span>
+            <EmojiText v-for="n in item.emojiCount" :key="n" :text="item.emoji" />
           </span>
-          <span v-else-if="item.emoji" class="item-emoji">{{ item.emoji }}</span>
+          <EmojiText v-else-if="item.emoji" class="item-emoji" :text="item.emoji" />
           <span v-else class="item-text">{{ item.text }}</span>
         </button>
       </div>
@@ -112,6 +112,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { floatText, pop } from '@/utils/fx';
 import { haptic } from '@/utils/haptics';
 
@@ -600,7 +601,7 @@ onUnmounted(() => {
 }
 
 .item-emoji {
-  font-size: clamp(36px, 11vw, 52px);
+  font-size: clamp(46px, 14vw, 66px);
   line-height: 1.1;
 }
 
@@ -615,7 +616,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   justify-content: center;
   align-content: center;
-  font-size: clamp(22px, 6.5vw, 32px);
+  font-size: clamp(28px, 8.4vw, 42px);
   line-height: 1.1;
   max-width: 100%;
   gap: 2px;

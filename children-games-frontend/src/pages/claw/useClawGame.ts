@@ -22,7 +22,8 @@ export interface Prize {
   grabbed: boolean;
 }
 
-const TOYS = ['🧸', '🎁', '🐶', '🍭', '🚗', '🌈', '⭐', '🍬', '🦄', '🐧'];
+// 导出供插画覆盖测试使用：往里加 emoji 要同时在 utils/gameArt 配插画
+export const TOYS = ['🧸', '🎁', '🐶', '🍭', '🚗', '🌈', '⭐', '🍬', '🦄', '🐧'];
 
 // 归一化坐标常量（与 2D 原版 6%~94% / ±9% 容差完全对应）
 export const CLAW_MIN_X = 0.06;

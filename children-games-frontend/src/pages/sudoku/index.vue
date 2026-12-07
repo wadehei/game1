@@ -26,7 +26,7 @@
         :disabled="!!givenCells[idx] || gameEnded || paused"
         @click="onTapCell(idx)"
       >
-        <span v-if="cell" class="cell-emoji">{{ symbols[cell - 1] }}</span>
+        <EmojiText v-if="cell" class="cell-emoji" :text="symbols[cell - 1]" />
       </button>
     </div>
 
@@ -40,7 +40,7 @@
         :disabled="gameEnded || paused"
         @click="onTapSymbol(i + 1)"
       >
-        <span class="palette-emoji">{{ sym }}</span>
+        <EmojiText class="palette-emoji" :text="sym" />
         <span class="palette-count">{{ remainingCount(i + 1) }}</span>
       </button>
     </div>
@@ -92,6 +92,8 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
+import { SYMBOLS_4, SYMBOLS_6 } from './symbols';
 import { haptic } from '@/utils/haptics';
 
 const router = useRouter();
@@ -110,7 +112,8 @@ const paused = ref(false);
 const gridSize = ref(4);
 const boxRows = ref(2);
 const boxCols = ref(2);
-const symbols = ref<string[]>(['🐰', '🐱', '🐼', '🦊']);
+// 4×4 与 6×6 的符号表（6×6 用全部 6 种，视觉差异要大）；符号池见 ./symbols.ts
+const symbols = ref<string[]>([...SYMBOLS_4]);
 const grid = ref<number[]>([]);
 const givenCells = ref<number[]>([]);
 const selectedCell = ref(-1);
@@ -121,10 +124,6 @@ const levelConfig = ref<Record<string, number>>({ gridSize: 4, prefilled: 11, ti
 
 let gameEnded = false;
 let tickTimer: ReturnType<typeof setInterval> | null = null;
-
-// 4×4 与 6×6 的符号表（6×6 只用前 6 个，视觉差异要大）
-const SYMBOLS_4 = ['🐰', '🐱', '🐼', '🦊'];
-const SYMBOLS_6 = ['🐰', '🐱', '🐼', '🦊', '🐵', '🐸'];
 
 const headerItems = computed(() => [
   { label: '关卡', value: currentLevel.value },
@@ -254,7 +253,7 @@ const initGame = (): void => {
   gridSize.value = size;
   boxRows.value = 2;
   boxCols.value = size / 2;
-  symbols.value = size === 4 ? SYMBOLS_4 : SYMBOLS_6;
+  symbols.value = [...(size === 4 ? SYMBOLS_4 : SYMBOLS_6)];
 
   const puzzle: SudokuPuzzle | null = generatePuzzle(
     size,
@@ -480,6 +479,11 @@ onUnmounted(() => {
   opacity: 0.75;
 }
 
+/* 插画四周留白比 emoji 大，放大 1.3 倍补回视觉尺寸 */
+.cell-emoji {
+  font-size: 1.3em;
+}
+
 @keyframes shake {
   0%,
   100% {
@@ -528,7 +532,7 @@ onUnmounted(() => {
 }
 
 .palette-emoji {
-  font-size: 34px;
+  font-size: 44px;
   line-height: 1.1;
 }
 

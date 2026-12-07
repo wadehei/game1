@@ -1,7 +1,7 @@
 <template>
   <div v-if="show" class="settings-panel">
     <div class="sp-row">
-      <span class="sp-icon">{{ volume === 0 ? '🔇' : '🔊' }}</span>
+      <EmojiText class="sp-icon" :text="volume === 0 ? '🔇' : '🔊'" />
       <span class="sp-label">音效音量</span>
       <input
         class="sp-slider"
@@ -15,7 +15,7 @@
     </div>
     <button class="sp-test" @click="$emit('testSound')">点一下试听</button>
     <div class="sp-row" style="margin-top: 10px">
-      <span class="sp-icon">📳</span>
+      <EmojiText class="sp-icon" text="📳" />
       <span class="sp-label">震动反馈</span>
       <button
         class="sp-switch"
@@ -30,7 +30,7 @@
       </button>
     </div>
     <div class="sp-row" style="margin-top: 10px">
-      <span class="sp-icon">🎨</span>
+      <EmojiText class="sp-icon" text="🎨" />
       <span class="sp-label">主题</span>
       <div class="theme-chips">
         <button
@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import EmojiText from '@/components/EmojiText.vue';
 import { type ThemeChoice } from '@/utils/theme';
 
 const THEME_OPTIONS: Array<{ value: ThemeChoice; label: string }> = [
@@ -96,7 +97,8 @@ const onVolumeInput = (e: Event) => {
 }
 
 .sp-icon {
-  font-size: 18px;
+  font-size: 24px;
+  line-height: 1;
 }
 
 .sp-label {

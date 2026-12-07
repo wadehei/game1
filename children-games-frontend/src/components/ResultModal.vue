@@ -2,13 +2,15 @@
   <div v-if="show" ref="modalRef" class="result-modal" :class="won ? 'is-win' : 'is-lose'">
     <div ref="contentRef" class="result-content">
       <div class="result-badge">
-        <span class="result-icon">{{ icon }}</span>
+        <EmojiText class="result-icon" :text="icon" />
       </div>
       <span class="result-title">{{ title }}</span>
 
       <!-- 星星逐颗弹出点亮（animation-delay 分批，与音效节拍对齐），没拿到的保持灰色 -->
       <div class="result-stars">
-        <span v-for="i in 3" :key="i" class="star" :class="{ active: i <= stars }">⭐</span>
+        <span v-for="i in 3" :key="i" class="star" :class="{ active: i <= stars }">
+          <EmojiText text="⭐" />
+        </span>
       </div>
 
       <div v-if="info" class="result-info">{{ info }}</div>
@@ -53,6 +55,7 @@
 
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { playVoice, stopSpeaking } from '@/utils/voice';
 import { createStarRain } from '@/utils/animations';
 import { soundManager } from '@/utils/sound';
@@ -300,7 +303,7 @@ onUnmounted(() => {
 }
 
 .result-icon {
-  font-size: 46px;
+  font-size: 62px;
   line-height: 1;
   display: block;
   animation: wiggle 1.8s ease-in-out infinite;
@@ -339,15 +342,15 @@ onUnmounted(() => {
 }
 
 .star {
-  font-size: 46px;
+  font-size: 58px;
   line-height: 1;
   filter: grayscale(1) opacity(0.28);
   transition: filter 0.3s;
 }
 
+/* 星星是内联 SVG（text-shadow 对它无效），点亮后的金色辉光用 drop-shadow */
 .star.active {
-  filter: none;
-  text-shadow: 0 0 18px rgba(255, 196, 0, 0.8);
+  filter: drop-shadow(0 0 6px rgba(255, 196, 0, 0.8));
   animation: starPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 

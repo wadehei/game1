@@ -27,7 +27,7 @@
       <template v-else>
         <!-- 问候语：按时段换表情，给首页一点「有人跟你打招呼」的温度 -->
         <div class="greeting">
-          <span class="greeting-emoji">{{ greeting.emoji }}</span>
+          <EmojiText class="greeting-emoji" :text="greeting.emoji" />
           <span class="greeting-text"
             >{{ greeting.hello }}，{{ userInfo?.nickname || '小朋友' }}！今天想玩点什么？</span
           >
@@ -53,7 +53,7 @@
         @close="boardGame = null"
       />
 
-      <button class="feedback-entry" @click="goFeedback">💬 意见反馈</button>
+      <button class="feedback-entry" @click="goFeedback"><EmojiText text="💬" /> 意见反馈</button>
     </div>
   </div>
 </template>
@@ -61,6 +61,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import EmojiText from '@/components/EmojiText.vue';
 import { useUserStore } from '@/store/user';
 import { useGameStore } from '@/store/game';
 import { getUserInfo, logoutNotify } from '@/api/user';
@@ -288,7 +289,7 @@ function isAxiosError(e: unknown): e is { response?: { status?: number } } {
 }
 
 .greeting-emoji {
-  font-size: 26px;
+  font-size: 32px;
   line-height: 1;
   flex-shrink: 0;
   animation: wave 2.4s ease-in-out infinite;

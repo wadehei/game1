@@ -17,14 +17,16 @@
 
     <!-- 状态栏 -->
     <div class="m3-status">
-      <span class="m3-chip score"
-        >⭐ {{ engine.score.value }} / {{ engine.targetScore.value }}</span
+      <span class="m3-chip score">
+        <span class="chip-icon"><EmojiText text="⭐" /></span> {{ engine.score.value }} /
+        {{ engine.targetScore.value }}</span
       >
-      <span class="m3-chip moves" :class="{ danger: engine.movesLeft.value <= 5 }"
-        >👣 剩余步数 {{ engine.movesLeft.value }}</span
+      <span class="m3-chip moves" :class="{ danger: engine.movesLeft.value <= 5 }">
+        <span class="chip-icon"><EmojiText text="👣" /></span> 剩余步数
+        {{ engine.movesLeft.value }}</span
       >
-      <span v-if="engine.combo.value > 1" class="m3-chip combo"
-        >🔥 连击 ×{{ engine.combo.value }}</span
+      <span v-if="engine.combo.value > 1" class="m3-chip combo">
+        <span class="chip-icon"><EmojiText text="🔥" /></span> 连击 ×{{ engine.combo.value }}</span
       >
     </div>
 
@@ -44,7 +46,7 @@
 
     <!-- 洗牌提示 -->
     <div v-if="engine.shuffleTip.value" class="shuffle-tip">
-      🔄 没有可以消除的啦，帮你重新洗牌～
+      <EmojiText text="🔄" /> 没有可以消除的啦，帮你重新洗牌～
     </div>
 
     <!-- 加载过渡 -->
@@ -108,6 +110,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { createMatch3Board3D, type Match3Board3D } from './match3d';
 import { detectWebGL, startFpsGuard, type FpsGuard } from '@/composables/use3dGuard';
 import { setGameMode } from '@/utils/modePreference';
@@ -258,6 +261,13 @@ onUnmounted(() => {
   font-weight: bold;
   color: #6b4f2a;
   box-shadow: 0 2px 6px rgba(107, 79, 42, 0.12);
+}
+
+/* 状态条里的小图标：插画四周留白大，字号给大一些 */
+.chip-icon {
+  font-size: 22px;
+  line-height: 1;
+  vertical-align: -4px;
 }
 
 .m3-chip.combo {

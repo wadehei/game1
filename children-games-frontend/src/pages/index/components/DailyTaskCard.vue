@@ -2,7 +2,7 @@
   <div class="daily-task card" :class="{ done: task.claimed }">
     <!-- 第一行：标题 + 进度 + 圆点 + 奖励；窄到放不下时奖励整体换行，不挤压标题 -->
     <div class="task-row task-head">
-      <span class="task-title">📋 每日任务</span>
+      <span class="task-title"><EmojiText text="📋" /> 每日任务</span>
       <!-- 进度封顶显示到目标值：完成后服务器仍会继续计数，避免出现「6/3」 -->
       <span class="task-progress"
         >{{ Math.min(task.completedGames, task.taskGoal) }}/{{ task.taskGoal }}</span
@@ -17,11 +17,11 @@
       </span>
       <div class="task-reward">
         <template v-if="task.claimed">
-          <span class="reward-claimed">✅ 已完成</span>
+          <span class="reward-claimed"><EmojiText text="✅" /> 已完成</span>
         </template>
         <template v-else>
           <span>奖励: </span>
-          <span class="reward-num">+{{ task.rewardStars }} ⭐</span>
+          <span class="reward-num">+{{ task.rewardStars }} <EmojiText text="⭐" /></span>
         </template>
       </div>
     </div>
@@ -40,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import EmojiText from '@/components/EmojiText.vue';
 import { type DailyTaskInfo } from '@/api/game';
 import { type GameCatalogItem } from '@/utils/gameCatalog';
 

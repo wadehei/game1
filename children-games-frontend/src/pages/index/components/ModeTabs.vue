@@ -5,7 +5,7 @@
       :class="{ active: mode === 'kids' }"
       @click="$emit('select', 'kids')"
     >
-      <span class="mode-icon">🧒</span>
+      <EmojiText class="mode-icon" text="🧒" />
       <span class="mode-label">小朋友游戏</span>
     </button>
     <button
@@ -13,13 +13,15 @@
       :class="{ active: mode === 'battle' }"
       @click="$emit('select', 'battle')"
     >
-      <span class="mode-icon">⚔️</span>
+      <EmojiText class="mode-icon" text="⚔️" />
       <span class="mode-label">好友对战</span>
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmojiText from '@/components/EmojiText.vue';
+
 export type HomeMode = 'kids' | 'battle';
 
 defineProps<{
@@ -54,7 +56,7 @@ defineEmits<{
 }
 
 .mode-tab .mode-icon {
-  font-size: 26px;
+  font-size: 36px;
 }
 
 .mode-tab .mode-label {

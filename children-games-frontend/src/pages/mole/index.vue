@@ -17,22 +17,30 @@
 
     <!-- 草地装饰：纯视觉，不拦截点击 -->
     <div class="meadow" aria-hidden="true">
-      <span v-for="(f, i) in FLORA" :key="i" :style="f.style">{{ f.emoji }}</span>
+      <EmojiText v-for="(f, i) in FLORA" :key="i" :text="f.emoji" :style="f.style" />
     </div>
 
-    <!-- 打地鼠 3x3 -->
+    <!-- 打地鼠 3x3：洞口 = 后半椭圆 + 前沿唇口，地鼠从两者之间冒出来 -->
     <div ref="boardRef" class="mole-board">
       <div v-for="(hole, index) in holes" :key="index" class="hole">
+        <span class="hole-back" aria-hidden="true"></span>
         <div
           v-if="hole.state !== 'empty'"
           class="critter"
           :class="[hole.kind, hole.state, { tempt: hole.kind === 'bunny' }]"
           @pointerdown.stop.prevent="onWhack($event, index)"
         >
-          <span class="critter-face">{{ hole.kind === 'bunny' ? '🐰' : '🐹' }}</span>
-          <span v-if="hole.state === 'whacked'" class="hammer">🔨</span>
-          <span v-if="hole.state === 'whacked'" class="hit-effect">💥</span>
+          <span class="critter-stage">
+            <EmojiText
+              class="critter-face"
+              :text="hole.kind === 'bunny' ? '🐰' : '🐹'"
+              :variant="hole.state === 'whacked' ? 'dizzy' : undefined"
+            />
+          </span>
+          <span v-if="hole.state === 'whacked'" class="hammer"><EmojiText text="🔨" /></span>
+          <span v-if="hole.state === 'whacked'" class="hit-effect"><EmojiText text="💥" /></span>
         </div>
+        <span class="hole-front" aria-hidden="true"></span>
       </div>
     </div>
 
@@ -72,6 +80,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import EmojiText from '@/components/EmojiText.vue';
 import { useMoleGame } from './useMoleGame';
 import { onMounted, ref } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
@@ -297,107 +306,149 @@ onMounted(() => {
   z-index: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  gap: 14px;
   width: 100%;
   max-width: 440px;
   margin: auto;
-  padding: 16px;
+  padding: 14px;
   background: rgba(255, 255, 255, 0.25);
   border-radius: 20px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
 }
 
+/* 一格洞口：容器查询单位让地鼠尺寸跟随格子宽度 */
 .hole {
-  /* 略高于宽：带一点俯视透视的洞口，同时把竖向空间用起来 */
-  aspect-ratio: 1 / 1.25;
   position: relative;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, #3d2817 0%, #5d3a1a 55%, #8b5a2b 100%);
-  box-shadow:
-    inset 0 6px 14px rgba(0, 0, 0, 0.55),
-    0 3px 0 rgba(255, 255, 255, 0.35);
-  overflow: hidden;
+  aspect-ratio: 1 / 1.12;
+  container-type: inline-size;
 }
 
+/* 洞口后半（带俯视透视的扁椭圆） */
+.hole-back,
+.hole-front {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  top: 60%;
+  bottom: 2%;
+  border-radius: 50%;
+}
+
+.hole-back {
+  background: radial-gradient(ellipse at 50% 35%, #2b1908 0%, #472a11 62%, #6b431d 100%);
+  box-shadow:
+    inset 0 6px 12px rgba(0, 0, 0, 0.55),
+    0 2px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* 洞口前沿：同一椭圆的下半，盖在地鼠身前 */
+.hole-front {
+  clip-path: inset(50% 0 0 0);
+  background: linear-gradient(180deg, #b98048 0%, #80501f 100%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* 点击热区：洞口中线以上整格可点 */
 .critter {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 78%;
-  height: 78%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 80%;
+  z-index: 1;
   cursor: pointer;
-  animation: critterUp 0.16s ease-out;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 裁切区：地鼠的下半身只存在于洞里 */
+.critter-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
 .critter-face {
-  font-size: clamp(38px, 11vw, 60px);
-  line-height: 1;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+  position: absolute;
+  left: 50%;
+  bottom: -9%;
+  font-size: 96cqw;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.3));
+}
+
+.critter.up .critter-face {
+  animation: critterUp 0.18s cubic-bezier(0.25, 1.4, 0.5, 1);
 }
 
 .critter.bunny.tempt .critter-face {
-  animation: temptWiggle 0.8s ease-in-out infinite;
+  animation:
+    critterUp 0.18s cubic-bezier(0.25, 1.4, 0.5, 1),
+    temptWiggle 0.8s ease-in-out 0.18s infinite;
 }
 
-.critter.whacked {
+.critter.whacked .critter-face {
   animation: critterWhacked 0.25s ease-in forwards;
 }
 
-/* 敲击锤子：从右上抡下来 */
+/* 敲击锤子：画里锤头在右上、柄在左下，绕柄尾从右上抡下来 */
 .hammer {
   position: absolute;
-  right: -8px;
-  top: -16px;
-  font-size: 32px;
-  transform-origin: 85% 85%;
+  right: -8%;
+  top: -6%;
+  font-size: 50cqw;
+  transform-origin: 14% 86%;
   animation: hammerSmack 0.28s ease-out forwards;
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
 }
 
 @keyframes hammerSmack {
   0% {
-    transform: rotate(-70deg) scale(1.15);
+    transform: rotate(74deg) scale(1.15);
     opacity: 1;
   }
   55% {
-    transform: rotate(6deg) scale(1);
+    transform: rotate(-8deg) scale(1);
     opacity: 1;
   }
   100% {
-    transform: rotate(6deg) translateY(5px);
+    transform: rotate(-8deg) translateY(5px);
     opacity: 0;
   }
 }
 
 .hit-effect {
   position: absolute;
-  font-size: 30px;
+  left: 50%;
+  top: 2%;
+  font-size: 56cqw;
+  transform: translateX(-50%);
   animation: hitPop 0.25s ease-out forwards;
+  pointer-events: none;
+  z-index: 4;
 }
 
 @keyframes critterUp {
   from {
-    transform: translateX(-50%) translateY(90%);
+    transform: translateX(-50%) translateY(105%);
   }
   to {
     transform: translateX(-50%) translateY(0);
   }
 }
 
+/* 被敲中：先压扁再缩回洞里（表情同时切到晕眩） */
 @keyframes critterWhacked {
   0% {
-    transform: translateX(-50%) scale(1);
-    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1, 1);
+  }
+  45% {
+    transform: translateX(-50%) translateY(14%) scale(1.16, 0.72);
   }
   100% {
-    transform: translateX(-50%) scale(0.3) rotate(20deg);
+    transform: translateX(-50%) translateY(100%) scale(0.9, 0.6);
     opacity: 0;
   }
 }
@@ -405,20 +456,20 @@ onMounted(() => {
 @keyframes temptWiggle {
   0%,
   100% {
-    transform: rotate(-6deg);
+    transform: translateX(-50%) rotate(-6deg);
   }
   50% {
-    transform: rotate(6deg);
+    transform: translateX(-50%) rotate(6deg);
   }
 }
 
 @keyframes hitPop {
   0% {
-    transform: scale(0.5);
+    transform: translateX(-50%) scale(0.5);
     opacity: 1;
   }
   100% {
-    transform: scale(1.6);
+    transform: translateX(-50%) scale(1.5);
     opacity: 0;
   }
 }

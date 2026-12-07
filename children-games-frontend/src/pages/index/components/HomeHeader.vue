@@ -11,16 +11,19 @@
     </div>
     <div class="header-right">
       <div class="star-count" :class="{ pulse: starPulse }">
-        <span class="star-icon">⭐</span>
+        <EmojiText class="star-icon" text="⭐" />
         <span class="star-num">{{ totalStars }}</span>
       </div>
-      <button class="settings-btn" @click="$emit('toggleSettings')">⚙️</button>
+      <button class="settings-btn" aria-label="设置" @click="$emit('toggleSettings')">
+        <EmojiText text="⚙️" />
+      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import PlayerAvatar from '@/components/PlayerAvatar.vue';
+import EmojiText from '@/components/EmojiText.vue';
 
 interface UserInfo {
   nickname?: string;
@@ -112,7 +115,7 @@ defineEmits<{
 }
 
 .star-icon {
-  font-size: 20px;
+  font-size: 28px;
   margin-right: 6px;
 }
 
@@ -131,7 +134,7 @@ defineEmits<{
 .settings-btn {
   border: none;
   background: #fff;
-  font-size: 20px;
+  font-size: 28px;
   width: 40px;
   height: 40px;
   border-radius: 50%;

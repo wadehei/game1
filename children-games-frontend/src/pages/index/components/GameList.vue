@@ -18,9 +18,13 @@
         <span v-if="game.has3d" class="badge3d">3D</span>
       </div>
       <div class="game-stars">
-        <span v-for="i in 3" :key="i" class="star" :class="{ active: i <= getStars(game.id) }"
-          >⭐</span
-        >
+        <EmojiText
+          v-for="i in 3"
+          :key="i"
+          class="star"
+          :class="{ active: i <= getStars(game.id) }"
+          text="⭐"
+        />
       </div>
       <div class="game-progress">
         <div class="progress-bar">
@@ -37,13 +41,14 @@
         </span>
       </div>
       <button class="board-btn" @click.stop="$emit('openBoard', game.id, game.name)">
-        🏆 排行
+        <EmojiText text="🏆" /> 排行
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmojiText from '@/components/EmojiText.vue';
 import { type GameCatalogItem } from '@/utils/gameCatalog';
 
 defineProps<{
@@ -177,7 +182,7 @@ defineEmits<{
 }
 
 .star {
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1;
   opacity: 0.4;
   transition:

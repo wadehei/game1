@@ -37,10 +37,10 @@
         @touchend.prevent="engine.stopMove"
         @touchcancel="engine.stopMove"
       >
-        <span>◀️</span>
+        <span><EmojiText text="◀️" /></span>
       </div>
       <div class="control-btn fire-btn" @click="engine.fire" @touchstart.prevent="engine.fire">
-        <span>🔥</span>
+        <span><EmojiText text="🔥" /></span>
       </div>
       <div
         class="control-btn"
@@ -51,7 +51,7 @@
         @touchend.prevent="engine.stopMove"
         @touchcancel="engine.stopMove"
       >
-        <span>▶️</span>
+        <span><EmojiText text="▶️" /></span>
       </div>
     </div>
 
@@ -97,6 +97,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useTankEngine } from '@/composables/useTankEngine';
+import EmojiText from '@/components/EmojiText.vue';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
@@ -242,7 +243,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 26px;
+  font-size: 34px;
   cursor: pointer;
   transition: all 0.15s ease;
   border: 2px solid rgba(255, 255, 255, 0.3);
@@ -261,7 +262,7 @@ onUnmounted(() => {
   border-color: rgba(255, 150, 150, 0.5);
   width: 72px;
   height: 72px;
-  font-size: 30px;
+  font-size: 42px;
 }
 
 .control-btn.fire-btn:active {
@@ -299,12 +300,12 @@ onUnmounted(() => {
   .control-btn {
     width: 56px;
     height: 56px;
-    font-size: 22px;
+    font-size: 30px;
   }
   .control-btn.fire-btn {
     width: 64px;
     height: 64px;
-    font-size: 26px;
+    font-size: 38px;
   }
   .controls {
     gap: 12px;
