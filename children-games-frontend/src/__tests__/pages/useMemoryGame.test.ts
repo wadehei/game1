@@ -45,6 +45,12 @@ vi.mock('@/composables/useAdaptiveAssist', () => ({
 
 import { useMemoryGame } from '../../pages/memory/useMemoryGame';
 import { MEMORY_EMOJIS } from '../../pages/memory/useMemoryGame';
+import {
+  __resetDailyCache,
+  beginDailyChallenge,
+  dailyChallengeFor,
+  dailyDateKey,
+} from '@/utils/dailyChallenge';
 
 let game: ReturnType<typeof useMemoryGame>;
 
@@ -65,6 +71,8 @@ const mountGame = async () => {
 describe('useMemoryGame', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    // 活动挑战是模块级缓存，用例之间必须清掉，否则会串场
+    __resetDailyCache();
   });
 
   afterEach(() => {
@@ -223,5 +231,22 @@ describe('useMemoryGame', () => {
     expect(game.combo.count.value).toBe(1);
     game.restartGame();
     expect(game.combo.count.value).toBe(0);
+  });
+
+  it('每日挑战：关卡参数被今日规则覆盖', async () => {
+    const today = dailyDateKey();
+    const challenge = dailyChallengeFor(today);
+    // 今天不一定是记忆翻牌，直接按当日实际内容断言（避免写死随日期失效）
+    beginDailyChallenge(today, challenge.gameId);
+    if (challenge.gameId !== 'memory') {
+      // 不是今天的挑战游戏时，规则不生效——普通局参数保持不变
+      await mountGame();
+      expect(game.levelConfig.value.pairs).toBe(2); // L1 默认
+      return;
+    }
+    await mountGame();
+    expect(game.levelConfig.value.pairs).toBe(challenge.config.pairs);
+    expect(game.levelConfig.value.timeLimit).toBe(challenge.config.timeLimit);
+    expect(game.cards.value).toHaveLength((challenge.config.pairs as number) * 2);
   });
 });

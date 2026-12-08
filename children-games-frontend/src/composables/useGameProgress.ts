@@ -3,6 +3,7 @@ import { track, currentMode } from '@/utils/track';
 import { getGameProgress, updateGameProgress, recordPlay } from '@/api/game';
 import { notifyAchievements } from '@/utils/achievementBus';
 import { storage } from '@/utils/storage';
+import { getActiveDailyChallenge, endDailyChallenge, markDailyDone } from '@/utils/dailyChallenge';
 
 const localKey = (gameId: string) => `game_progress_${gameId}`;
 
@@ -58,6 +59,15 @@ export function useGameProgress(gameId: string) {
       level: data.level,
       meta: { stars: data.stars },
     });
+    // 每日挑战打卡：所有游戏的「通关」都会走到这里，一处接入即可全量覆盖。
+    // 挑战局用的是固定第 1 关 + 特殊规则，绝不能写进主线进度（否则会把关卡打回去），
+    // 所以打完卡直接返回，连星星/最高分也不动。
+    const daily = getActiveDailyChallenge();
+    if (daily && daily.gameId === gameId) {
+      markDailyDone(daily.dateKey, gameId, data.score);
+      endDailyChallenge();
+      return;
+    }
     try {
       const result = await updateGameProgress(gameId, data);
       storage.removeItem(localKey(gameId));

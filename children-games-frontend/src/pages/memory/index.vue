@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="memory-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -62,6 +62,7 @@
       :show="!started"
       icon="🃏"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -71,9 +72,11 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '恭喜通关！' : '时间到，再试一次！'"
+      :title="gameWon ? winTitle : '时间到，再试一次！'"
       :info="`用时: ${levelConfig.timeLimit - timeLeft}秒 · 步数: ${moves}步`"
       :near-miss="nearMissText"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -105,6 +108,7 @@ import EmojiText from '@/components/EmojiText.vue';
 import ComboBadge from '@/components/ComboBadge.vue';
 import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import { computed, onMounted, watch } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
@@ -145,6 +149,12 @@ const {
 const quitGame = () => {
   router.back();
 };
+
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖，见 useMemoryGame）
+const dailyRule = getActiveDailyRule('memory');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 // 差一点：时间用完时告诉孩子还剩几对没配上（比「时间到」更有方向）
 const nearMissText = computed(() => {

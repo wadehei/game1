@@ -21,6 +21,13 @@ vi.mock('@/utils/achievementBus', () => ({
 import { useGameProgress } from '../../composables/useGameProgress';
 import { useGameStore } from '@/store/game';
 import { getGameProgress, updateGameProgress } from '@/api/game';
+import {
+  __resetDailyCache,
+  beginDailyChallenge,
+  dailyDateKey,
+  getActiveDailyChallenge,
+  isDailyDone,
+} from '@/utils/dailyChallenge';
 
 const mockGetProgress = vi.mocked(getGameProgress);
 const mockUpdateProgress = vi.mocked(updateGameProgress);
@@ -165,6 +172,52 @@ describe('useGameProgress', () => {
       const cached = JSON.parse(localStorage.getItem('game_progress_puzzle')!);
       expect(cached.level).toBe(5);
       expect(cached.score).toBe(1000);
+    });
+  });
+
+  describe('每日挑战', () => {
+    beforeEach(() => {
+      // 模块内的活动挑战是内存缓存，localStorage.clear() 不会清掉它
+      __resetDailyCache();
+    });
+
+    it('挑战局通关只打卡，不写主线进度（避免把关卡打回第 1 关）', async () => {
+      const today = dailyDateKey();
+      beginDailyChallenge(today, 'memory');
+
+      const { saveProgress } = useGameProgress('memory');
+      await saveProgress({ level: 1, score: 8, stars: 3 });
+
+      expect(mockUpdateProgress).not.toHaveBeenCalled();
+      expect(isDailyDone(today)).toBe(true);
+      // 打卡后挑战自动结束，再玩就是普通局
+      expect(getActiveDailyChallenge(today)).toBeNull();
+    });
+
+    it('挑战局也不写本地进度缓存', async () => {
+      const today = dailyDateKey();
+      beginDailyChallenge(today, 'brick');
+
+      const { saveProgress } = useGameProgress('brick');
+      await saveProgress({ level: 1, score: 200, stars: 2 });
+
+      expect(localStorage.getItem('game_progress_brick')).toBeNull();
+    });
+
+    it('其他游戏通关不受挑战状态影响', async () => {
+      const today = dailyDateKey();
+      beginDailyChallenge(today, 'memory');
+      mockUpdateProgress.mockResolvedValue({ newAchievements: [] } as any);
+
+      const { saveProgress } = useGameProgress('brick');
+      await saveProgress({ level: 5, score: 300, stars: 3 });
+
+      expect(mockUpdateProgress).toHaveBeenCalledWith('brick', {
+        level: 5,
+        score: 300,
+        stars: 3,
+      });
+      expect(isDailyDone(today)).toBe(false);
     });
   });
 });

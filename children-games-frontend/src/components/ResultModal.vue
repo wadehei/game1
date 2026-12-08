@@ -42,7 +42,7 @@
           再玩一次
         </button>
         <button
-          v-if="won"
+          v-if="won && showNext"
           class="btn-next"
           @click="
             cancelAuto();
@@ -75,9 +75,11 @@ const props = withDefaults(
     info?: string;
     /** 失败时的「差一点」提示（如「就差 3 分，再来一次一定行！」），通关时不显示 */
     nearMiss?: string;
+    /** 是否显示「下一关」按钮（每日挑战只有一关，关掉它避免误入主线关卡） */
+    showNext?: boolean;
     autoNext?: boolean; // 通关后倒计时自动进入下一关（默认开启）
   }>(),
-  { autoNext: true, nearMiss: '' }
+  { autoNext: true, nearMiss: '', showNext: true }
 );
 
 const contentRef = ref<HTMLElement | null>(null);

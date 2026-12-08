@@ -68,6 +68,17 @@ describe('ResultModal', () => {
     expect(wrapper.find('.result-near-miss').exists()).toBe(false);
   });
 
+  it('showNext=false 时通关也不显示「下一关」', () => {
+    const wrapper = mountModal({ won: true, showNext: false });
+    expect(wrapper.find('.btn-next').exists()).toBe(false);
+    expect(wrapper.find('.btn-retry').exists()).toBe(true);
+  });
+
+  it('默认通关显示「下一关」', () => {
+    const wrapper = mountModal({ won: true });
+    expect(wrapper.find('.btn-next').exists()).toBe(true);
+  });
+
   it('renders 3 stars', () => {
     const wrapper = mountModal({ won: true });
     const stars = wrapper.findAll('.star');

@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="fruit-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -26,6 +26,7 @@
       :show="!started"
       icon="🍎"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -35,9 +36,11 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '恭喜通关！' : '差一点点，再来一次！'"
+      :title="gameWon ? winTitle : '差一点点，再来一次！'"
       :info="`得分: ${score}`"
       :near-miss="nearMissText"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -67,6 +70,7 @@ import { getLevelOverride } from '@/api/game';
 import { speak, playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import { createFrameThrottle } from '@/utils/frameThrottle';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
@@ -271,6 +275,12 @@ const resumeGame = () => {
 const quitGame = () => {
   router.back();
 };
+
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
+const dailyRule = getActiveDailyRule('fruit');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 const spawnFruit = () => {
   const isBomb = Math.random() < levelConfig.value.bombChance;
@@ -580,6 +590,8 @@ const restartGame = () => {
 
 // ─── 选关 ────────────────────────────────
 const openLevelSelect = () => {
+  // 每日挑战固定在第 1 关，跳关会让「人人同一局」的公平性失效
+  if (isDaily) return;
   if (!gameEnded) {
     levelSelectPaused = true;
     pauseLoop();
@@ -611,6 +623,11 @@ const applyLevelConfig = async (level: number) => {
     spawnRate: Math.round(base.spawnRate * (1 + 0.15 * a)),
     targetScore: Math.round(base.targetScore * (1 - 0.2 * a)),
   };
+  // 每日挑战规则（普通游玩时返回 null，行为完全不变）
+  const daily = getActiveDailyRule('fruit');
+  if (daily) {
+    levelConfig.value = { ...levelConfig.value, ...daily.config };
+  }
   // 后台难度覆盖优先（离线/未配置时用内置公式）
   const override = await getLevelOverride('fruit', level);
   if (override && currentLevel.value === level) {
@@ -635,8 +652,9 @@ onMounted(async () => {
     basketX = Math.max(0, Math.min(basketX, gameCanvas.canvasWidth.value - basketWidth));
   });
 
-  // 续关：从上次通关的关卡继续
-  currentLevel.value = await loadStartLevel();
+  // 续关：从上次通关的关卡继续；每日挑战固定在第 1 关
+  const startLevel = await loadStartLevel();
+  currentLevel.value = getActiveDailyRule('fruit') ? 1 : startLevel;
   await applyLevelConfig(currentLevel.value);
   tryBegin();
 });

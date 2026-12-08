@@ -36,6 +36,14 @@
         <!-- 每日任务放在游戏网格上方：一进首页就能看到今天的小目标 -->
         <DailyTaskCard :task="dailyTask" :next-game="nextTaskGame" @go-game="goToGame" />
 
+        <!-- 每日挑战：每天一个游戏 + 一条特殊规则，完成后当天可重复玩 -->
+        <DailyChallengeCard
+          :challenge="dailyChallenge"
+          :done="dailyDone"
+          :streak="dailyStreakDays"
+          @start="startDailyChallenge"
+        />
+
         <GameList
           :games="games"
           :get-level="getGameLevel"
@@ -77,9 +85,17 @@ import HomeHeader from './components/HomeHeader.vue';
 import HomeSettingsPanel from './components/HomeSettingsPanel.vue';
 import GameList from './components/GameList.vue';
 import DailyTaskCard from './components/DailyTaskCard.vue';
+import DailyChallengeCard from './components/DailyChallengeCard.vue';
 import BattleModeEntry from './components/BattleModeEntry.vue';
 import ModeTabs, { type HomeMode } from './components/ModeTabs.vue';
 import { storage } from '@/utils/storage';
+import {
+  beginDailyChallenge,
+  dailyChallengeFor,
+  dailyDateKey,
+  dailyStreak,
+  isDailyDone,
+} from '@/utils/dailyChallenge';
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -127,9 +143,29 @@ const nextTaskGame = computed(() => {
   return games.find((g) => !played.has(g.id)) || null;
 });
 
+// ── 每日挑战：每天一个游戏 + 一条特殊规则（内容与完成状态都在本地算）──
+const dailyChallenge = ref(dailyChallengeFor(dailyDateKey()));
+const dailyDone = ref(false);
+const dailyStreakDays = ref(0);
+
+const refreshDailyChallenge = () => {
+  const key = dailyDateKey();
+  dailyChallenge.value = dailyChallengeFor(key);
+  dailyDone.value = isDailyDone(key);
+  dailyStreakDays.value = dailyStreak(key);
+};
+
+const startDailyChallenge = (gameId: string) => {
+  soundManager.playClick();
+  haptic('light');
+  beginDailyChallenge(dailyDateKey(), gameId);
+  router.push(`/${gameId}`);
+};
+
+refreshDailyChallenge();
+
 const starPulse = ref(false);
 const boardGame = ref<{ id: string; name: string } | null>(null);
-
 const openBoard = (id: string, name: string) => {
   boardGame.value = { id, name };
 };
@@ -238,6 +274,8 @@ const pickPrefetchTargets = (): string[] => {
 onMounted(async () => {
   soundManager.init();
   volume.value = soundManager.getVolume();
+  // 从游戏返回时组件会重建，但跨零点常驻的情况也要刷新一次挑战状态
+  refreshDailyChallenge();
   // 空闲时先把最可能被点的 3 个游戏页 chunk 拉下来（弱网/省流自动跳过）
   prefetchOnIdle(pickPrefetchTargets());
   // 先验证用户登录状态（401/404 需跳转）

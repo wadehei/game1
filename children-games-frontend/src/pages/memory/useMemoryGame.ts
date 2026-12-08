@@ -6,6 +6,7 @@ import { getLevelOverride } from '@/api/game';
 import { playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { useCombo } from '@/composables/useCombo';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 
 /**
@@ -162,6 +163,8 @@ export function useMemoryGame() {
 
   // ─── 选关 ────────────────────────────────
   const openLevelSelect = () => {
+    // 每日挑战固定在第 1 关，跳关会让「人人同一局」的公平性失效
+    if (getActiveDailyRule('memory')) return;
     if (!gameEnded && !paused.value) {
       levelSelectPaused = true;
       pauseGame();
@@ -323,6 +326,11 @@ export function useMemoryGame() {
       ...base,
       timeLimit: Math.round(base.timeLimit * (1 + 0.3 * a)),
     };
+    // 每日挑战规则（普通游玩时返回 null，行为完全不变）
+    const daily = getActiveDailyRule('memory');
+    if (daily) {
+      levelConfig.value = { ...levelConfig.value, ...daily.config };
+    }
     // 后台难度覆盖优先（离线/未配置时用内置公式）
     const override = await getLevelOverride('memory', level);
     if (override && currentLevel.value === level) {
@@ -341,8 +349,10 @@ export function useMemoryGame() {
   onMounted(async () => {
     sounds.init();
 
-    // 续关：从上次通关的关卡继续
-    currentLevel.value = await loadStartLevel();
+    // 续关：从上次通关的关卡继续；每日挑战固定在第 1 关（难度由挑战规则定死，
+    // 再叠主线进度会既不公平也不可控）
+    const startLevel = await loadStartLevel();
+    currentLevel.value = getActiveDailyRule('memory') ? 1 : startLevel;
     await applyLevelConfig(currentLevel.value);
     tryBegin();
   });
