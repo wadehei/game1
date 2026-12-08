@@ -3,7 +3,9 @@
  * 立体棋子 + 拖拽旋转视角 + 落子 raycast；低多边形，pixelRatio ≤ 1.5
  * 棋盘网格线为程序化 canvas 纹理（与 ddz 牌面纹理同思路，非外部贴图模型）
  */
-type THREE = typeof import('three');
+import { threeRuntime, type ThreeRuntime } from '@/utils/threeRuntime';
+
+type THREE = ThreeRuntime;
 
 import { MAX_PIXEL_RATIO } from '@/composables/use3dGuard';
 
@@ -419,6 +421,6 @@ export class GomokuBoard3D {
 }
 
 export async function createGomokuBoard3D(options: Gomoku3dOptions): Promise<GomokuBoard3D> {
-  const THREE = await import('three');
+  const THREE = threeRuntime;
   return new GomokuBoard3D(options, THREE);
 }

@@ -5,11 +5,13 @@
  * 这是一个原型演示，展示 3D 化的可能性
  * 需要安装: npm install three @types/three
  *
- * 优化: Three.js 通过动态导入加载，仅在访问 3D 页面时才会下载 (~600KB)
+ * 优化: 只在访问 3D 页面时加载 Three.js，且走 utils/threeRuntime 的按需导出
+ * （全量命名空间会让 tree-shaking 失效，实测多带 ~200KB 死代码）
  */
 
-// Three.js 通过动态导入加载，类型定义使用 import() 语法
-type THREE = typeof import('three');
+import { threeRuntime, type ThreeRuntime } from '@/utils/threeRuntime';
+
+type THREE = ThreeRuntime;
 
 // 牌桌配置
 const TABLE_CONFIG = {
@@ -474,6 +476,6 @@ export class DoudizhuTable3D {
  * Three.js (~600KB) 仅在调用此函数时才会下载
  */
 export async function createTable3D(options: Table3DOptions): Promise<DoudizhuTable3D> {
-  const THREE = await import('three');
+  const THREE = threeRuntime;
   return new DoudizhuTable3D(options, THREE);
 }

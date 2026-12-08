@@ -11,7 +11,14 @@
       @select-level="engine.showLevelSelect.value = true"
     >
       <template #actions>
-        <button class="mode-switch-btn" title="切换 3D 模式" @click="go3d">3D</button>
+        <button
+          class="mode-switch-btn"
+          title="切换 3D 模式"
+          @pointerdown="prefetch3d('match3')"
+          @click="go3d"
+        >
+          3D
+        </button>
       </template>
     </GameHeader>
 
@@ -121,6 +128,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { prefetch3d } from '@/utils/prefetch';
 import { useMatch3Engine } from '@/composables/useMatch3Engine';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';

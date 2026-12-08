@@ -11,7 +11,14 @@
       @select-level="openLevelSelect"
     >
       <template #actions>
-        <button class="mode-switch-btn" title="切换 3D 模式" @click="go3d">3D</button>
+        <button
+          class="mode-switch-btn"
+          title="切换 3D 模式"
+          @pointerdown="prefetch3d('claw')"
+          @click="go3d"
+        >
+          3D
+        </button>
       </template>
     </GameHeader>
 
@@ -94,6 +101,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { prefetch3d } from '@/utils/prefetch';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';

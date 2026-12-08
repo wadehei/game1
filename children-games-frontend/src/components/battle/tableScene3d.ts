@@ -3,7 +3,9 @@
  * 桌面 + 对手位牌背扇 + 中央明牌 + 摸牌堆；快照驱动，低多边形纯色，pixelRatio ≤ 1.5
  * 卡面/牌背/名牌均为程序化 canvas 纹理（不上外部贴图模型）
  */
-type THREE = typeof import('three');
+import { threeRuntime, type ThreeRuntime } from '@/utils/threeRuntime';
+
+type THREE = ThreeRuntime;
 
 import { MAX_PIXEL_RATIO } from '@/composables/use3dGuard';
 
@@ -501,6 +503,6 @@ export class BattleTable3D {
 }
 
 export async function createBattleTable3D(options: Table3dOptions): Promise<BattleTable3D> {
-  const THREE = await import('three');
+  const THREE = threeRuntime;
   return new BattleTable3D(options, THREE);
 }

@@ -1,5 +1,6 @@
 <template>
   <div id="app">
+    <RouteProgress />
     <router-view />
     <RestOverlay :show="restShow" :countdown="restCountdown" @skip="skipRest" />
     <AchievementToast />
@@ -11,6 +12,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue';
 import { useRoute } from 'vue-router';
+import RouteProgress from '@/components/RouteProgress.vue';
 // 非首屏组件异步加载：减小初始 bundle 体积
 const RestOverlay = defineAsyncComponent(() => import('@/components/RestOverlay.vue'));
 const AchievementToast = defineAsyncComponent(() => import('@/components/AchievementToast.vue'));

@@ -7,8 +7,9 @@
  */
 import type { Texture } from 'three';
 import { getArt } from './index';
+import type { ThreeRuntime } from '@/utils/threeRuntime';
 
-type THREE = typeof import('three');
+type THREE = ThreeRuntime;
 
 const textures = new Map<string, Texture>();
 const loading = new Set<string>();

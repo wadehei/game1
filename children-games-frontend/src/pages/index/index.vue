@@ -69,6 +69,7 @@ import { getAllProgress, getDailyTask, type DailyTaskInfo } from '@/api/game';
 import { soundManager } from '@/utils/sound';
 import { formatScore } from '@/utils/gameMeta';
 import { games } from '@/utils/gameCatalog';
+import { gameRouteName, prefetchOnIdle } from '@/utils/prefetch';
 import { getThemeChoice, setTheme, type ThemeChoice } from '@/utils/theme';
 import { haptic, isHapticsEnabled, setHapticsEnabled } from '@/utils/haptics';
 import LeaderboardModal from '@/components/LeaderboardModal.vue';
@@ -222,9 +223,23 @@ const goBattle = () => {
   router.push('/battle');
 };
 
+/**
+ * 空闲预取的候选顺序：玩过的（星星/关卡高的更可能被再点）> 目录靠前的
+ * prefetchOnIdle 内部会去重并截断到 3 个
+ */
+const pickPrefetchTargets = (): string[] => {
+  const played = [...gameStore.progressList]
+    .filter((p) => games.some((g) => g.id === p.gameId))
+    .sort((a, b) => b.stars - a.stars || b.currentLevel - a.currentLevel)
+    .map((p) => gameRouteName(p.gameId));
+  return [...played, ...games.map((g) => gameRouteName(g.id))];
+};
+
 onMounted(async () => {
   soundManager.init();
   volume.value = soundManager.getVolume();
+  // 空闲时先把最可能被点的 3 个游戏页 chunk 拉下来（弱网/省流自动跳过）
+  prefetchOnIdle(pickPrefetchTargets());
   // 先验证用户登录状态（401/404 需跳转）
   try {
     await getUserInfo();

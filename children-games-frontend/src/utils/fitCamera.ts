@@ -5,7 +5,9 @@
  * 所以 3D 场景在窄屏上不会被裁掉两侧；写死相机距离正是出这个问题的原因。
  * 约定：back 落在 y-z 平面内（相机正对场景、不带滚转）。
  */
-type THREE = typeof import('three');
+import type { ThreeRuntime } from '@/utils/threeRuntime';
+
+type THREE = ThreeRuntime;
 
 export interface FitBox {
   /** 左右半宽 */

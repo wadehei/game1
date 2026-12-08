@@ -5,7 +5,9 @@
  * 孩子在 2D / 3D 之间切换时认得出是同一种方块。
  * 相机距离按容器宽高比算到「整盘刚好入镜」——竖屏容器窄，写死距离会把左右两列裁掉。
  */
-type THREE = typeof import('three');
+import { threeRuntime, type ThreeRuntime } from '@/utils/threeRuntime';
+
+type THREE = ThreeRuntime;
 
 import { MAX_PIXEL_RATIO } from '@/composables/use3dGuard';
 import { getIconTexture } from '@/utils/gameArt/iconTexture';
@@ -474,6 +476,6 @@ export class Match3Board3D {
 }
 
 export async function createMatch3Board3D(options: Match3dOptions): Promise<Match3Board3D> {
-  const THREE = await import('three');
+  const THREE = threeRuntime;
   return new Match3Board3D(options, THREE);
 }

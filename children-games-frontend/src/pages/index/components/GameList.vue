@@ -9,6 +9,9 @@
       tabindex="0"
       @click="$emit('selectGame', game.id)"
       @keydown.enter="$emit('selectGame', game.id)"
+      @pointerenter="prefetchGame(game.id)"
+      @pointerdown="prefetchGame(game.id)"
+      @focus="prefetchGame(game.id)"
     >
       <div class="game-icon" :class="{ 'icon-light': game.lightIcon }">
         <img :src="game.icon" :alt="game.name" class="icon-image" loading="lazy" />
@@ -50,6 +53,7 @@
 <script setup lang="ts">
 import EmojiText from '@/components/EmojiText.vue';
 import { type GameCatalogItem } from '@/utils/gameCatalog';
+import { prefetchGame } from '@/utils/prefetch';
 
 defineProps<{
   games: readonly GameCatalogItem[];

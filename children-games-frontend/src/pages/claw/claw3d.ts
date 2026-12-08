@@ -5,7 +5,9 @@
  * 贴图还没生成的那几帧先用低多边形占位体顶着。
  * 相机距离随容器宽高比算到「整柜刚好入镜」，窄屏不会被裁掉两侧。
  */
-type THREE = typeof import('three');
+import { threeRuntime, type ThreeRuntime } from '@/utils/threeRuntime';
+
+type THREE = ThreeRuntime;
 
 import { MAX_PIXEL_RATIO } from '@/composables/use3dGuard';
 import { getIconTexture } from '@/utils/gameArt/iconTexture';
@@ -504,6 +506,6 @@ export class ClawMachine3D {
 }
 
 export async function createClawMachine3D(options: Claw3dOptions): Promise<ClawMachine3D> {
-  const THREE = await import('three');
+  const THREE = threeRuntime;
   return new ClawMachine3D(options, THREE);
 }

@@ -20,7 +20,28 @@ export default defineConfig(async ({ mode }) => ({
       workbox: {
         // 预缓存应用 shell 资源（内容哈希文件名，安全）
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        globIgnores: ['stats.html'],
+        globIgnores: [
+          'stats.html',
+          // 重包不进首访预缓存：three-vendor 187KB(gzip) + 对战房间 39KB(gzip)
+          // 合计约占预缓存一半。首次打开时省下这部分带宽给当前要玩的游戏，
+          // 改由下面的 runtimeCaching 在真正进入 3D / 对战后再落盘（第二次起离线可用）
+          'assets/js/three-vendor-*.js',
+          'assets/js/room-*.js',
+        ],
+        // 重包运行时缓存：第一次用到后写盘，之后离线也能进
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/js\/(?:three-vendor|room)-[^/]+\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'heavy-chunks',
+              expiration: {
+                maxEntries: 6,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+        ],
         // 离线回退页
         navigateFallback: '/offline.html',
         // API 一律直连不缓存：接口多为鉴权+个人数据，SW 缓存有一致性/隐私风险

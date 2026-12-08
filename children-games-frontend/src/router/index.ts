@@ -1,5 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { storage } from '@/utils/storage';
+import { installRouteProgress } from './progress';
+import { installChunkErrorHandler } from './chunkError';
+import { setPrefetchRouter } from '@/utils/prefetch';
 
 const routes = [
   {
@@ -154,6 +157,13 @@ const router = createRouter({
   history: createWebHashHistory(),
   routes,
 });
+
+// 进度条钩子必须注册在鉴权守卫之前：静默重登的 await 也算在「等待」里
+installRouteProgress(router);
+// 弱网/发版后 chunk 拉不下来时给「再试一次」，而不是静默停在原页
+installChunkErrorHandler(router);
+// 预取工具需要 router 解析懒加载 chunk（见 utils/prefetch.ts）
+setPrefetchRouter(router);
 
 // 未登录（没有角色凭证）时先去选角色页；后台管理走独立的密码体系
 // 记住了"上次是谁"（last_profile_id）且该角色未设口令时，静默重登无感恢复
