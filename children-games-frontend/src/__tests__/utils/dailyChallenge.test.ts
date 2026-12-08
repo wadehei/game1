@@ -108,11 +108,17 @@ describe('dailyChallenge', () => {
   });
 
   it('只有挑战指定的游戏能拿到规则', () => {
-    beginDailyChallenge('2026-12-08', 'memory');
-    const rule = getActiveDailyRule('memory', '2026-12-08');
-    expect(rule?.dateKey).toBe('2026-12-08');
-    expect(rule?.config).toEqual(dailyChallengeFor('2026-12-08').config);
-    expect(getActiveDailyRule('brick', '2026-12-08')).toBeNull();
+    const key = '2026-12-08';
+    const challenge = dailyChallengeFor(key);
+    beginDailyChallenge(key, challenge.gameId);
+
+    const rule = getActiveDailyRule(challenge.gameId, key);
+    expect(rule?.dateKey).toBe(key);
+    expect(rule?.config).toEqual(challenge.config);
+
+    // 同一天的其他游戏拿不到规则（否则普通局会被挑战参数污染）
+    const other = DAILY_RULES.find((r) => r.gameId !== challenge.gameId)?.gameId ?? 'memory';
+    expect(getActiveDailyRule(other, key)).toBeNull();
   });
 
   it('没有挑战时普通模式拿不到任何规则', () => {

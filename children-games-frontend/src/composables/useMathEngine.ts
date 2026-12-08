@@ -7,6 +7,7 @@ import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { getLevelOverride } from '@/api/game';
 import { speak, stopSpeaking, playVoice } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 
 export interface MathQuestion {
   mode: 'count' | 'add';
@@ -117,6 +118,11 @@ export function useMathEngine() {
       ...base,
       targetCorrect: Math.round(base.targetCorrect * (1 + 0.1 * a)),
     };
+    // 每日挑战规则（普通游玩时返回 null，行为完全不变）
+    const daily = getActiveDailyRule('math');
+    if (daily) {
+      levelConfig.value = { ...levelConfig.value, ...daily.config };
+    }
     // 后台难度覆盖优先（离线/未配置时用内置公式）
     const override = await getLevelOverride('math', level);
     if (override && currentLevel.value === level) {
@@ -337,6 +343,8 @@ export function useMathEngine() {
 
   // ── 选关 ──
   const openLevelSelect = () => {
+    // 每日挑战固定在第 1 关，跳关会破坏「人人同一局」
+    if (getActiveDailyRule('math')) return;
     showLevelSelect.value = true;
   };
 
@@ -392,8 +400,9 @@ export function useMathEngine() {
   const onMountedSetup = async () => {
     sounds.init();
 
-    // 续关：从上次通关的关卡继续
-    currentLevel.value = await loadStartLevel();
+    // 续关：从上次通关的关卡继续；每日挑战固定在第 1 关
+    const startLevel = await loadStartLevel();
+    currentLevel.value = getActiveDailyRule('math') ? 1 : startLevel;
     await applyLevelConfig(currentLevel.value);
     tryBegin();
   };

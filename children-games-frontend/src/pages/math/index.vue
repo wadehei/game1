@@ -5,7 +5,7 @@
       :items="engine.headerItems.value"
       :muted="engine.sounds.isMuted.value"
       header-class="math-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="engine.sounds.toggleSound"
       @go-back="router.back()"
       @select-level="engine.openLevelSelect"
@@ -101,6 +101,7 @@
       :show="!engine.started.value"
       icon="👾"
       :title="`第 ${engine.currentLevel.value} 关`"
+      :goal="dailyGoal"
       @begin="engine.beginPlay"
     />
 
@@ -110,8 +111,10 @@
       :won="true"
       :stars="engine.stars.value"
       icon="🎉"
-      title="小怪兽吃饱啦！"
+      :title="winTitle"
       :info="`答对 ${engine.correctCount.value} 题 · 用时 ${engine.finalSeconds.value} 秒`"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="engine.restartGame"
       @next="engine.nextLevel"
     />
@@ -144,12 +147,19 @@ import { haptic } from '@/utils/haptics';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import EmojiText from '@/components/EmojiText.vue';
 
 const router = useRouter();
 const engine = useMathEngine();
+
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
+const dailyRule = getActiveDailyRule('math');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '小怪兽吃饱啦！';
 const pageRef = ref<HTMLElement | null>(null);
 
 /**

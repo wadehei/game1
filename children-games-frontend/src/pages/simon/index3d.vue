@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="simon3d-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -74,6 +74,7 @@
       :show="!started"
       icon="🎵"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -83,8 +84,10 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '恭喜通关！' : '没关系，再听一次！'"
+      :title="gameWon ? winTitle : '没关系，再听一次！'"
       :info="`记忆了 ${levelConfig.seqLength} 步序列`"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -113,6 +116,8 @@ import PauseMenu from '@/components/PauseMenu.vue';
 import EmojiText from '@/components/EmojiText.vue';
 import { useSimonGame, PADS } from './useSimonGame';
 import { setGameMode } from '@/utils/modePreference';
+
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 
 const router = useRouter();
 
@@ -146,6 +151,12 @@ const {
 const quitGame = () => {
   router.back();
 };
+
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
+const dailyRule = getActiveDailyRule('simon');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 const go2d = () => {
   setGameMode('simon', '2d');

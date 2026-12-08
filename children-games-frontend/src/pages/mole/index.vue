@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="mole-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -57,6 +57,7 @@
       :show="!started"
       icon="🐹"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -66,9 +67,11 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '恭喜通关！' : failReason"
+      :title="gameWon ? winTitle : failReason"
       :info="`击中 ${hits} 只地鼠`"
       :near-miss="nearMissText"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -104,6 +107,8 @@ import { nearMissGap } from '@/utils/nearMiss';
 import { floatText, shake } from '@/utils/fx';
 import { haptic } from '@/utils/haptics';
 import { soundManager } from '@/utils/sound';
+
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 
 const router = useRouter();
 
@@ -153,6 +158,12 @@ const quitGame = () => {
 const nearMissText = computed(() =>
   nearMissGap(hits.value, levelConfig.value.targetHits ?? 0, '只')
 );
+
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
+const dailyRule = getActiveDailyRule('mole');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 // ── 命中手感：飘字 + 震动 + 连击音阶 ──
 const boardRef = ref<HTMLElement | null>(null);

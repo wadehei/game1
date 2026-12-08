@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="simon-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -48,6 +48,7 @@
       :show="!started"
       icon="🎵"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -57,8 +58,10 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '恭喜通关！' : '没关系，再听一次！'"
+      :title="gameWon ? winTitle : '没关系，再听一次！'"
       :info="`记忆了 ${levelConfig.seqLength} 步序列`"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -92,6 +95,8 @@ import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreferenc
 import { showToast } from '@/utils/toastBus';
 import { haptic } from '@/utils/haptics';
 
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
+
 const router = useRouter();
 
 // 逻辑层（2D/3D 共用）：序列生成/播放调度/点按判定/进度上报
@@ -123,6 +128,12 @@ const {
 const quitGame = () => {
   router.back();
 };
+
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
+const dailyRule = getActiveDailyRule('simon');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 // 触感：按亮轻震，按错警告震（按错时引擎会把该键标为 wrongPad）
 const onTapPad = (padId: number) => {

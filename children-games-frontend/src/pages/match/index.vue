@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="match-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -75,6 +75,7 @@
       :show="!started"
       icon="🔗"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -84,8 +85,10 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '全部连对啦！' : '时间到了，再试一次！'"
+      :title="gameWon ? winTitle : '时间到了，再试一次！'"
       :info="`剩余 ${timeLeft} 秒`"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -114,6 +117,7 @@ import { useGameLifecycle } from '@/composables/useGameLifecycle';
 import { getLevelOverride } from '@/api/game';
 import { speak, playVoice } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
@@ -400,6 +404,11 @@ const nextLevel = async () => {
 const applyLevelConfig = async (level: number) => {
   const base = defaultLevelConfig('match', level);
   levelConfig.value = { ...base };
+  // 每日挑战规则（普通游玩时返回 null，行为完全不变）
+  const daily = getActiveDailyRule('match');
+  if (daily) {
+    levelConfig.value = { ...levelConfig.value, ...daily.config };
+  }
   const override = await getLevelOverride('match', level);
   if (override && currentLevel.value === level) {
     levelConfig.value = { ...levelConfig.value, ...override };
@@ -439,6 +448,8 @@ const handleResume = () => {
 useGameLifecycle({ onPause: handlePause, onResume: handleResume });
 
 const openLevelSelect = () => {
+  // 每日挑战固定在第 1 关，跳关会破坏「人人同一局」
+  if (getActiveDailyRule('match')) return;
   if (!gameEnded) paused.value = true;
   showLevelSelect.value = true;
 };
@@ -455,10 +466,18 @@ const quitGame = () => {
   router.back();
 };
 
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
+const dailyRule = getActiveDailyRule('match');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '全部连对啦！';
+
 onMounted(async () => {
   sounds.init();
 
-  currentLevel.value = await loadStartLevel();
+  // 续关：从上次通关的关卡继续；每日挑战固定在第 1 关
+  const startLevel = await loadStartLevel();
+  currentLevel.value = getActiveDailyRule('match') ? 1 : startLevel;
   await applyLevelConfig(currentLevel.value);
   tryBegin();
 });

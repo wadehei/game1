@@ -92,6 +92,51 @@ export const DAILY_RULES: readonly DailyGameRule[] = [
       { title: '250 分，14 步', config: { targetScore: 250, moves: 14, kinds: 4 } },
     ],
   },
+  {
+    gameId: 'mole',
+    name: '打地鼠',
+    variants: [
+      {
+        title: '打中 16 只，混进小兔子',
+        config: { targetHits: 16, bunnyChance: 0.15, timeLimit: 60 },
+      },
+      {
+        title: '地鼠出得快，打中 14 只',
+        config: { spawnInterval: 650, upDuration: 900, targetHits: 14 },
+      },
+      {
+        title: '30 秒冲刺，打中 8 只',
+        config: { targetHits: 8, timeLimit: 30, spawnInterval: 700 },
+      },
+    ],
+  },
+  {
+    gameId: 'simon',
+    name: '音乐记忆',
+    variants: [
+      { title: '记住 5 步', config: { seqLength: 5, playbackMs: 600 } },
+      { title: '记住 7 步', config: { seqLength: 7, playbackMs: 550 } },
+      { title: '快节奏 4 步', config: { seqLength: 4, playbackMs: 380 } },
+    ],
+  },
+  {
+    gameId: 'match',
+    name: '快乐连线',
+    variants: [
+      { title: '5 对连线，90 秒', config: { pairs: 5, timeLimit: 90 } },
+      { title: '6 对连线，100 秒', config: { pairs: 6, timeLimit: 100 } },
+      { title: '4 对连线，45 秒', config: { pairs: 4, timeLimit: 45 } },
+    ],
+  },
+  {
+    gameId: 'math',
+    name: '数学小怪兽',
+    variants: [
+      { title: '只数数，答对 8 题', config: { targetCorrect: 8, forceMode: 1, countMax: 8 } },
+      { title: '只做加法，答对 10 题', config: { targetCorrect: 10, forceMode: 2, addMax: 10 } },
+      { title: '混合题，答对 12 题', config: { targetCorrect: 12 } },
+    ],
+  },
 ];
 
 /** 本地日期键 `YYYY-MM-DD`（按设备本地时区，跨时区不做统一——家庭场景足够） */
