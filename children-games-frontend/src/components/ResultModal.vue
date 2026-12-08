@@ -15,6 +15,9 @@
 
       <div v-if="info" class="result-info">{{ info }}</div>
 
+      <!-- 失败但差距不大：说清差多少，比一句空泛的「再试一次」更有方向 -->
+      <div v-if="!won && nearMiss" class="result-near-miss">{{ nearMiss }}</div>
+
       <div v-if="autoNext && won" class="auto-next-tip" @click="cancelAuto">
         <span
           class="auto-ring"
@@ -70,9 +73,11 @@ const props = withDefaults(
     icon?: string;
     title?: string;
     info?: string;
+    /** 失败时的「差一点」提示（如「就差 3 分，再来一次一定行！」），通关时不显示 */
+    nearMiss?: string;
     autoNext?: boolean; // 通关后倒计时自动进入下一关（默认开启）
   }>(),
-  { autoNext: true }
+  { autoNext: true, nearMiss: '' }
 );
 
 const contentRef = ref<HTMLElement | null>(null);
@@ -388,6 +393,20 @@ onUnmounted(() => {
   border-radius: 12px;
   padding: 9px 14px;
   display: inline-block;
+}
+
+/* 「差一点」：暖橙色小胶囊，紧跟在成绩下方，视觉权重低于标题高于信息条 */
+.result-near-miss {
+  display: inline-block;
+  margin-bottom: 16px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff3e0 0%, #ffe4cc 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 154, 68, 0.35);
+  color: #c25a12;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 /* 自动下一关：倒计时圆环 + 文案，点击可取消 */

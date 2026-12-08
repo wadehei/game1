@@ -5,6 +5,7 @@ import { useGameLifecycle } from '@/composables/useGameLifecycle';
 import { getLevelOverride } from '@/api/game';
 import { playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
+import { useCombo } from '@/composables/useCombo';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 
 /**
@@ -53,6 +54,9 @@ export function useMemoryGame() {
   let levelSelectPaused = false;
   const { loadStartLevel, saveProgress: saveGameProgress, recordPlay } = useGameProgress('memory');
   const assist = useAdaptiveAssist('memory');
+  // 连击 = 连续配对成功（配错即清零）。纯表现层，不参与步数与星级计算，
+  // 窗口 6s：翻开两张牌 + 翻牌动画本身就要 1s 以上，2.5s 会把正常节奏判成断连。
+  const combo = useCombo({ windowMs: 6000 });
   let timer: ReturnType<typeof setInterval> | null = null;
   let gameEnded = false;
 
@@ -111,6 +115,7 @@ export function useMemoryGame() {
     stars.value = 0;
     gameEnded = false;
     paused.value = false;
+    combo.reset();
 
     startTimer();
   };
@@ -244,8 +249,11 @@ export function useMemoryGame() {
       card2.matched = true;
       flippedCards.value = [];
       sounds.play('match');
+      combo.hit();
       checkWin();
     } else {
+      // 配错 = 这轮连击断了
+      combo.reset();
       sounds.play('bounce');
       setTimeout(() => {
         card1.flipped = false;
@@ -360,6 +368,7 @@ export function useMemoryGame() {
     totalCards,
     headerItems,
     started,
+    combo,
     // 动作
     initGame,
     beginPlay,

@@ -70,7 +70,13 @@
     <div class="tip-text">爪子左右移动，看准了按「抓！」——把小礼物都抓出来吧！</div>
 
     <!-- 开场「准备-开始」门：点开始才放奖品并启动倒计时（爪子照常巡航） -->
-    <GameStartGate :show="!started" icon="🧸" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="claw"
+      :show="!started"
+      icon="🧸"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗（通关自动开始下一关） -->
     <ResultModal

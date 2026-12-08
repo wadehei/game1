@@ -48,7 +48,13 @@
     </div>
 
     <!-- 开场「准备-开始」门：点开始才铺牌并启动倒计时 -->
-    <GameStartGate :show="!started" icon="🃏" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="memory"
+      :show="!started"
+      icon="🃏"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗 -->
     <ResultModal
@@ -58,6 +64,7 @@
       :icon="gameWon ? '🎉' : '💪'"
       :title="gameWon ? '恭喜通关！' : '时间到，再试一次！'"
       :info="`用时: ${levelConfig.timeLimit - timeLeft}秒 · 步数: ${moves}步`"
+      :near-miss="nearMissText"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -86,6 +93,7 @@ import PauseMenu from '@/components/PauseMenu.vue';
 import EmojiText from '@/components/EmojiText.vue';
 import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
+import { computed } from 'vue';
 import { setGameMode } from '@/utils/modePreference';
 
 const router = useRouter();
@@ -121,6 +129,12 @@ const {
 const quitGame = () => {
   router.back();
 };
+
+// 差一点：时间用完时告诉孩子还剩几对没配上（比「时间到」更有方向）
+const nearMissText = computed(() => {
+  const rest = Math.ceil(cards.value.filter((c) => !c.matched).length / 2);
+  return rest > 0 ? `还剩 ${rest} 对没配上，再找找看` : '';
+});
 
 const go2d = () => {
   setGameMode('memory', '2d');

@@ -1,5 +1,5 @@
 <template>
-  <div class="mole3d-game">
+  <div ref="gameRef" class="mole3d-game">
     <!-- 游戏头部 -->
     <GameHeader
       :items="headerItems"
@@ -29,7 +29,7 @@
                 v-if="hole.state !== 'empty'"
                 class="critter"
                 :class="[hole.kind, hole.state, { tempt: hole.kind === 'bunny' }]"
-                @pointerdown.stop.prevent="whack(index)"
+                @pointerdown.stop.prevent="onWhack($event, index)"
               >
                 <EmojiText
                   class="critter-face"
@@ -58,7 +58,13 @@
     </div>
 
     <!-- 开场「准备-开始」门：点开始才生成地鼠并启动倒计时 -->
-    <GameStartGate :show="!started" icon="🐹" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="mole"
+      :show="!started"
+      icon="🐹"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗 -->
     <ResultModal
@@ -68,6 +74,7 @@
       :icon="gameWon ? '🎉' : '💪'"
       :title="gameWon ? '恭喜通关！' : failReason"
       :info="`击中 ${hits} 只地鼠`"
+      :near-miss="nearMissText"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -96,6 +103,11 @@ import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { useMoleGame } from './useMoleGame';
 import { setGameMode } from '@/utils/modePreference';
+import { ref, computed } from 'vue';
+import { nearMissGap } from '@/utils/nearMiss';
+import { floatText, shake } from '@/utils/fx';
+import { haptic } from '@/utils/haptics';
+import { soundManager } from '@/utils/sound';
 
 const router = useRouter();
 
@@ -131,9 +143,53 @@ const quitGame = () => {
   router.back();
 };
 
+// 差一点：没打够但差得不多时，结算里说清还差几只
+const nearMissText = computed(() =>
+  nearMissGap(hits.value, levelConfig.value.targetHits ?? 0, '只')
+);
+
 const go2d = () => {
   setGameMode('mole', '2d');
   router.push('/mole');
+};
+
+// ── 命中手感：飘字 + 震动 + 连击音阶（与 2D 版保持同一套反馈）──
+const gameRef = ref<HTMLElement | null>(null);
+let combo = 0;
+let lastHitAt = 0;
+
+const onWhack = (e: PointerEvent, index: number) => {
+  const hitsBefore = hits.value;
+  const heartsBefore = hearts.value;
+  const target = e.currentTarget as HTMLElement | null;
+  whack(index);
+
+  if (hits.value > hitsBefore) {
+    // 1.4s 内连续命中算连击，飘字与音阶随连击升级
+    const now = performance.now();
+    combo = now - lastHitAt < 1400 ? combo + 1 : 1;
+    lastHitAt = now;
+    haptic('medium');
+    if (combo >= 2) soundManager.playCombo(combo);
+    const root = gameRef.value;
+    if (target && root) {
+      const r = target.getBoundingClientRect();
+      const br = root.getBoundingClientRect();
+      floatText(
+        root,
+        r.left - br.left + r.width / 2,
+        r.top - br.top + r.height * 0.25,
+        combo >= 2 ? `连击 x${combo}` : '+1',
+        { color: combo >= 3 ? '#ffd166' : '#ffffff', size: combo >= 2 ? 26 : 22 }
+      );
+    }
+  } else if (hearts.value < heartsBefore) {
+    // 打到小兔子：连击清零，重震 + 场景抖一下
+    combo = 0;
+    lastHitAt = 0;
+    haptic('warning');
+    shake(gameRef.value, 'strong');
+  }
 };
 
 // 近处草地带的小花小草（纯装饰，按百分比撒在空出来的地面上，轻轻摆动）

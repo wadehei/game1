@@ -70,7 +70,13 @@
     <div class="tip-text">点击左边和右边一对好朋友的文字或图片！</div>
 
     <!-- 开场「准备-开始」门：点开始才生成题目并启动倒计时 -->
-    <GameStartGate :show="!started" icon="🔗" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="match"
+      :show="!started"
+      icon="🔗"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗（通关自动开始下一关） -->
     <ResultModal

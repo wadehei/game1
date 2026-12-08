@@ -177,4 +177,51 @@ describe('useMemoryGame', () => {
   it('MEMORY_EMOJIS 足够支撑最高难度（8 对）', () => {
     expect(MEMORY_EMOJIS.length).toBeGreaterThanOrEqual(8);
   });
+
+  // ─── 连击（纯表现层，不参与步数/星级）─────────────
+  const pairsOf = () => {
+    const byEmoji = new Map<string, number[]>();
+    game.cards.value.forEach((c, i) => {
+      byEmoji.set(c.emoji, [...(byEmoji.get(c.emoji) ?? []), i]);
+    });
+    return [...byEmoji.values()];
+  };
+
+  it('连续配对成功累加连击，且不影响步数与星级', async () => {
+    await mountGame();
+    const pairs = pairsOf();
+    game.flipCard(pairs[0][0]);
+    game.flipCard(pairs[0][1]);
+    expect(game.combo.count.value).toBe(1);
+    game.flipCard(pairs[1][0]);
+    game.flipCard(pairs[1][1]);
+    expect(game.combo.count.value).toBe(2);
+    // 连击只是展示：步数仍等于配对数，星级判定照旧
+    expect(game.moves.value).toBe(2);
+    expect(game.stars.value).toBe(3);
+  });
+
+  it('配错一对连击清零', async () => {
+    await mountGame();
+    await game.chooseLevel(3); // L3 pairs=4，才有「配对成功 + 后续配错」的空间
+    const pairs = pairsOf();
+    game.flipCard(pairs[0][0]);
+    game.flipCard(pairs[0][1]);
+    expect(game.combo.count.value).toBe(1);
+
+    // 从两对不同的牌里各取一张 → 必然配错
+    game.flipCard(pairs[1][0]);
+    game.flipCard(pairs[2][0]);
+    expect(game.combo.count.value).toBe(0);
+  });
+
+  it('重开一局连击归零', async () => {
+    await mountGame();
+    const pairs = pairsOf();
+    game.flipCard(pairs[0][0]);
+    game.flipCard(pairs[0][1]);
+    expect(game.combo.count.value).toBe(1);
+    game.restartGame();
+    expect(game.combo.count.value).toBe(0);
+  });
 });

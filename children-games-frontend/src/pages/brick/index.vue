@@ -11,6 +11,9 @@
       @select-level="openLevelSelect"
     />
 
+    <!-- 连击徽章：连打 3 块以上才出现 -->
+    <ComboBadge :count="combo.count.value" />
+
     <!-- 游戏画布：鼠标/触摸移动球拍 -->
     <canvas
       id="brickCanvas"
@@ -21,7 +24,13 @@
     />
 
     <!-- 开场「准备-开始」门：点开始才砌砖并发球 -->
-    <GameStartGate :show="!started" icon="🧱" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="brick"
+      :show="!started"
+      icon="🧱"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗 -->
     <ResultModal
@@ -60,8 +69,10 @@ import { getLevelOverride } from '@/api/game';
 import { speak, playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { useCombo } from '@/composables/useCombo';
 import { createFrameThrottle } from '@/utils/frameThrottle';
 import GameHeader from '@/components/GameHeader.vue';
+import ComboBadge from '@/components/ComboBadge.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
@@ -104,6 +115,8 @@ let gameEnded = false;
 let lastFrameTime = Date.now();
 // 高刷屏（120/144Hz）压到 60fps：logic 已 dt 化，跳帧不改变球速
 const frameThrottle = createFrameThrottle(60);
+// 连击：一次发球内连续打掉砖块；球回到拍上即重新计数（纯表现，不加分）
+const combo = useCombo({ windowMs: 4000 });
 
 // 渲染资源缓存：渐变对象每帧重建是纯浪费（砖块最多 40 块/帧）
 const brickGradients = new Map<string, CanvasGradient>();
@@ -248,6 +261,7 @@ const buildBricks = () => {
 
 const initGame = async () => {
   score.value = 0;
+  combo.reset();
   lives.value = levelConfig.value.lives ?? 3;
   paddleWidth = levelConfig.value.paddleWidth ?? 110;
   particles = [];
@@ -396,6 +410,8 @@ const update = (dt: number) => {
     const angle = hit * 1.05; // 最大约 60°
     ballVX = Math.sin(angle) * speed;
     ballVY = -Math.abs(Math.cos(angle) * speed);
+    // 球回到拍上 = 这一轮连击结束
+    combo.reset();
     sounds.play('click');
     haptic('light');
   }
@@ -411,6 +427,7 @@ const update = (dt: number) => {
     ) {
       b.alive = false;
       score.value += b.points;
+      combo.hit();
       spawnParticles(b.x + b.w / 2, b.y + b.h / 2, b.color);
       sounds.play('collect');
       haptic('medium');

@@ -58,4 +58,32 @@ describe('GameStartGate', () => {
     });
     expect(wrapper.find('.gate-hint').text()).toContain('开始');
   });
+
+  it('传 game 时显示该游戏的一句话目标', () => {
+    const wrapper = mount(GameStartGate, {
+      props: { show: true, icon: '🃏', game: 'memory' },
+    });
+    expect(wrapper.find('.gate-goal').text()).toContain('配对');
+  });
+
+  it('传 goal 时优先用显式文案', () => {
+    const wrapper = mount(GameStartGate, {
+      props: { show: true, icon: '🃏', game: 'memory', goal: '本关只要配 4 对' },
+    });
+    expect(wrapper.find('.gate-goal').text()).toBe('本关只要配 4 对');
+  });
+
+  it('未传 game/goal 时不渲染目标行（不留空白占位）', () => {
+    const wrapper = mount(GameStartGate, {
+      props: { show: true, icon: '🧩' },
+    });
+    expect(wrapper.find('.gate-goal').exists()).toBe(false);
+  });
+
+  it('未知 game id 同样不渲染目标行', () => {
+    const wrapper = mount(GameStartGate, {
+      props: { show: true, icon: '🧩', game: 'not-a-game' },
+    });
+    expect(wrapper.find('.gate-goal').exists()).toBe(false);
+  });
 });

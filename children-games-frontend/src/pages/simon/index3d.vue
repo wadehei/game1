@@ -69,7 +69,13 @@
     <div class="tip-text">跟着灯光和声音，按顺序点出来！</div>
 
     <!-- 开场「准备-开始」门：点开始才生成并播放序列 -->
-    <GameStartGate :show="!started" icon="🎵" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="simon"
+      :show="!started"
+      icon="🎵"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗 -->
     <ResultModal

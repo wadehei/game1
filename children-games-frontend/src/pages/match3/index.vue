@@ -84,6 +84,7 @@
 
     <!-- 开场「准备-开始」门：棋盘已就绪（无计时），门负责挡输入与开场仪式 -->
     <GameStartGate
+      game="match3"
       :show="!started"
       icon="🍬"
       :title="`第 ${engine.currentLevel.value} 关`"

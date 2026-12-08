@@ -97,6 +97,7 @@
 
     <!-- 开场「准备-开始」门：点开始才出题并起表（用时从按下那刻起算） -->
     <GameStartGate
+      game="math"
       :show="!engine.started.value"
       icon="👾"
       :title="`第 ${engine.currentLevel.value} 关`"

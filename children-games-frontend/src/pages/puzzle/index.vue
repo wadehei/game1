@@ -45,7 +45,13 @@
     </div>
 
     <!-- 开场「准备-开始」门：点开始才打乱切片并启动计时 -->
-    <GameStartGate :show="!started" icon="🧩" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="puzzle"
+      :show="!started"
+      icon="🧩"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗 -->
     <ResultModal

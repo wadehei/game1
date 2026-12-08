@@ -52,7 +52,13 @@
     </div>
 
     <!-- 开场「准备-开始」门：点开始才生成地鼠并启动倒计时 -->
-    <GameStartGate :show="!started" icon="🐹" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="mole"
+      :show="!started"
+      icon="🐹"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗 -->
     <ResultModal
@@ -62,6 +68,7 @@
       :icon="gameWon ? '🎉' : '💪'"
       :title="gameWon ? '恭喜通关！' : failReason"
       :info="`击中 ${hits} 只地鼠`"
+      :near-miss="nearMissText"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -90,9 +97,10 @@ import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import EmojiText from '@/components/EmojiText.vue';
 import { useMoleGame } from './useMoleGame';
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
+import { nearMissGap } from '@/utils/nearMiss';
 import { floatText, shake } from '@/utils/fx';
 import { haptic } from '@/utils/haptics';
 import { soundManager } from '@/utils/sound';
@@ -140,6 +148,11 @@ const {
 const quitGame = () => {
   router.back();
 };
+
+// 差一点：没打够但差得不多时，结算里说清还差几只
+const nearMissText = computed(() =>
+  nearMissGap(hits.value, levelConfig.value.targetHits ?? 0, '只')
+);
 
 // ── 命中手感：飘字 + 震动 + 连击音阶 ──
 const boardRef = ref<HTMLElement | null>(null);

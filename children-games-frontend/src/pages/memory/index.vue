@@ -53,8 +53,17 @@
       </div>
     </div>
 
+    <!-- 连击徽章：连续配对成功才出现，1.5s 后自动隐去，避免长期遮住牌面 -->
+    <ComboBadge :count="combo.count.value" :top="96" :auto-hide-ms="1500" />
+
     <!-- 开场「准备-开始」门：点开始才铺牌并启动倒计时 -->
-    <GameStartGate :show="!started" icon="🃏" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="memory"
+      :show="!started"
+      icon="🃏"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗 -->
     <ResultModal
@@ -64,6 +73,7 @@
       :icon="gameWon ? '🎉' : '💪'"
       :title="gameWon ? '恭喜通关！' : '时间到，再试一次！'"
       :info="`用时: ${levelConfig.timeLimit - timeLeft}秒 · 步数: ${moves}步`"
+      :near-miss="nearMissText"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -92,9 +102,10 @@ import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import EmojiText from '@/components/EmojiText.vue';
+import ComboBadge from '@/components/ComboBadge.vue';
 import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
-import { onMounted, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
 import { haptic } from '@/utils/haptics';
@@ -119,6 +130,7 @@ const {
   totalCards,
   headerItems,
   started,
+  combo,
   beginPlay,
   flipCard,
   pauseGame,
@@ -133,6 +145,12 @@ const {
 const quitGame = () => {
   router.back();
 };
+
+// 差一点：时间用完时告诉孩子还剩几对没配上（比「时间到」更有方向）
+const nearMissText = computed(() => {
+  const rest = Math.ceil(cards.value.filter((c) => !c.matched).length / 2);
+  return rest > 0 ? `还剩 ${rest} 对没配上，再找找看` : '';
+});
 
 // 触感：翻牌轻震；配对成功（已配对张数 +2）成功震
 const onFlip = (index: number) => {

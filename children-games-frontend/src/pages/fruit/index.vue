@@ -21,7 +21,13 @@
     />
 
     <!-- 开场「准备-开始」门：点开始才加载图片资源并启动游戏循环 -->
-    <GameStartGate :show="!started" icon="🍎" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="fruit"
+      :show="!started"
+      icon="🍎"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗 -->
     <ResultModal
@@ -31,6 +37,7 @@
       :icon="gameWon ? '🎉' : '💪'"
       :title="gameWon ? '恭喜通关！' : '差一点点，再来一次！'"
       :info="`得分: ${score}`"
+      :near-miss="nearMissText"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -66,6 +73,7 @@ import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
+import { nearMissGap } from '@/utils/nearMiss';
 import appleSvg from '@/static/images/games/fruit/apple.svg';
 import bananaSvg from '@/static/images/games/fruit/banana.svg';
 import orangeSvg from '@/static/images/games/fruit/orange.svg';
@@ -120,6 +128,9 @@ const stars = ref(0);
 const showLevelSelect = ref(false);
 const paused = ref(false);
 let levelSelectPaused = false;
+
+// 差一点：差距不大才说（差距超过目标 25% 就保持沉默，免得像打击）
+const nearMissText = computed(() => nearMissGap(score.value, targetScore.value, '分'));
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const gameCanvas = useGameCanvas();

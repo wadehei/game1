@@ -48,7 +48,13 @@
     <div class="tip-text">每一行、每一列、每个彩色框里，小动物都不能重复哦！</div>
 
     <!-- 开场「准备-开始」门：点开始才生成谜盘并启动倒计时 -->
-    <GameStartGate :show="!started" icon="🐾" :title="`第 ${currentLevel} 关`" @begin="beginPlay" />
+    <GameStartGate
+      game="sudoku"
+      :show="!started"
+      icon="🐾"
+      :title="`第 ${currentLevel} 关`"
+      @begin="beginPlay"
+    />
 
     <!-- 游戏结果弹窗（通关自动开始下一关） -->
     <ResultModal

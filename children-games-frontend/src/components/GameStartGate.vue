@@ -4,6 +4,8 @@
       <!-- 游戏图标：有插画的 emoji 显示插画（如 🐹），否则原样显示 -->
       <EmojiText class="gate-icon" :text="icon" aria-hidden="true" />
       <span v-if="title" class="gate-title">{{ title }}</span>
+      <!-- 一句话目标：告诉孩子「这关要做什么」，比关卡数字更能降低开场门槛 -->
+      <span v-if="goalText" class="gate-goal">{{ goalText }}</span>
       <button ref="btnRef" class="gate-btn" type="button" @click="onBegin">
         <span class="gate-btn-icon" aria-hidden="true">▶</span>
         <span>开始</span>
@@ -14,10 +16,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import EmojiText from '@/components/EmojiText.vue';
 import { soundManager } from '@/utils/sound';
 import { haptic } from '@/utils/haptics';
+import { gameGoal } from '@/utils/gameGoals';
 
 /**
  * 开场「准备-开始」门：
@@ -36,9 +39,15 @@ const props = withDefaults(
     title?: string;
     /** 按钮下提示语 */
     hint?: string;
+    /** 游戏 id：传入后自动取 gameGoals 里的一句话目标（无需各页面重复文案） */
+    game?: string;
+    /** 直接指定目标文案，优先级高于 game */
+    goal?: string;
   }>(),
-  { title: '', hint: '准备好了就点开始！' }
+  { title: '', hint: '准备好了就点开始！', game: '', goal: '' }
 );
+
+const goalText = computed(() => props.goal || gameGoal(props.game));
 
 const emit = defineEmits<{ begin: [] }>();
 
@@ -104,6 +113,21 @@ watch(
   color: #fff;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   letter-spacing: 2px;
+}
+
+/* 一句话目标：半透明胶囊，弱于标题、强于提示语，小屏最多折成两行 */
+.gate-goal {
+  max-width: min(80vw, 430px);
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font-size: clamp(14px, 3.8vmin, 18px);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .gate-btn {

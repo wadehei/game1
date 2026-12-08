@@ -57,6 +57,7 @@
 
     <!-- 开场「准备-开始」门：点开始才生成敌坦克并启动循环 -->
     <GameStartGate
+      game="tank"
       :show="!engine.started.value"
       icon="🚀"
       :title="`第 ${engine.currentLevel.value} 关`"

@@ -53,6 +53,21 @@ describe('ResultModal', () => {
     expect(wrapper.find('.result-title').text()).toBe('太棒了！');
   });
 
+  it('失败时展示「差一点」提示', () => {
+    const wrapper = mountModal({ nearMiss: '就差 3 分，再来一次一定行！' });
+    expect(wrapper.find('.result-near-miss').text()).toBe('就差 3 分，再来一次一定行！');
+  });
+
+  it('通关时不展示「差一点」提示（避免与庆祝冲突）', () => {
+    const wrapper = mountModal({ won: true, nearMiss: '就差 3 分，再来一次一定行！' });
+    expect(wrapper.find('.result-near-miss').exists()).toBe(false);
+  });
+
+  it('没传「差一点」文案时不留空占位', () => {
+    const wrapper = mountModal();
+    expect(wrapper.find('.result-near-miss').exists()).toBe(false);
+  });
+
   it('renders 3 stars', () => {
     const wrapper = mountModal({ won: true });
     const stars = wrapper.findAll('.star');
