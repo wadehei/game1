@@ -60,6 +60,7 @@ import { getLevelOverride } from '@/api/game';
 import { speak, playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { createFrameThrottle } from '@/utils/frameThrottle';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
@@ -101,6 +102,36 @@ let ctx: CanvasRenderingContext2D | null = null;
 let animationId: number | null = null;
 let gameEnded = false;
 let lastFrameTime = Date.now();
+// 高刷屏（120/144Hz）压到 60fps：logic 已 dt 化，跳帧不改变球速
+const frameThrottle = createFrameThrottle(60);
+
+// 渲染资源缓存：渐变对象每帧重建是纯浪费（砖块最多 40 块/帧）
+const brickGradients = new Map<string, CanvasGradient>();
+let bgGradient: CanvasGradient | null = null;
+let bgGradientH = 0;
+let paddleGradient: CanvasGradient | null = null;
+
+// 球体辉光预渲染一次：shadowBlur 是 Canvas2D 最贵的属性之一，改成贴图后每帧只是 drawImage
+const BALL_GLOW_SIZE = 72;
+let ballGlow: HTMLCanvasElement | null = null;
+const getBallGlow = (): HTMLCanvasElement | null => {
+  if (ballGlow) return ballGlow;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = BALL_GLOW_SIZE;
+  canvas.height = BALL_GLOW_SIZE;
+  const g2 = canvas.getContext('2d');
+  if (!g2) return null;
+  const r = BALL_GLOW_SIZE / 2;
+  const grad = g2.createRadialGradient(r, r, r * 0.25, r, r, r);
+  grad.addColorStop(0, 'rgba(160, 220, 255, 0.95)');
+  grad.addColorStop(0.45, 'rgba(160, 220, 255, 0.45)');
+  grad.addColorStop(1, 'rgba(160, 220, 255, 0)');
+  g2.fillStyle = grad;
+  g2.fillRect(0, 0, BALL_GLOW_SIZE, BALL_GLOW_SIZE);
+  ballGlow = canvas;
+  return canvas;
+};
 
 // 砖块配色（按行循环，彩虹排布）
 const BRICK_COLORS = [
@@ -317,6 +348,11 @@ const gameLoop = () => {
     return;
   }
   const now = Date.now();
+  // 高刷屏压到 60fps：下面是 dt 步进，跳帧不影响球速
+  if (!frameThrottle(now)) {
+    animationId = requestAnimationFrame(gameLoop);
+    return;
+  }
   const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
   lastFrameTime = now;
   update(dt);
@@ -425,11 +461,14 @@ const render = () => {
 
   c.clearRect(0, 0, W, H);
 
-  // 背景：深夜蓝渐变 + 会闪烁的星空
-  const bg = c.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#161d33');
-  bg.addColorStop(1, '#0c101c');
-  c.fillStyle = bg;
+  // 背景：深夜蓝渐变 + 会闪烁的星空（渐变只在高度变化时重建）
+  if (!bgGradient || bgGradientH !== H) {
+    bgGradient = c.createLinearGradient(0, 0, 0, H);
+    bgGradient.addColorStop(0, '#161d33');
+    bgGradient.addColorStop(1, '#0c101c');
+    bgGradientH = H;
+  }
+  c.fillStyle = bgGradient;
   c.fillRect(0, 0, W, H);
   if (starField.length === 0 || starFieldW !== W || starFieldH !== H) buildStars();
   const twinkle = performance.now() / 1000;
@@ -443,32 +482,45 @@ const render = () => {
   c.globalAlpha = 1;
 
   // 砖块：糖果质感（竖向渐变 + 顶部高光条 + 大圆角）
+  // 渐变按颜色缓存（同一关只有几种颜色），靠 translate 复用，避免每块砖每帧新建
   for (const b of bricks) {
     if (!b.alive) continue;
-    const g = c.createLinearGradient(0, b.y, 0, b.y + b.h);
-    g.addColorStop(0, shade(b.color, 0.38));
-    g.addColorStop(0.45, b.color);
-    g.addColorStop(1, shade(b.color, -0.28));
+    let g = brickGradients.get(b.color);
+    if (!g) {
+      g = c.createLinearGradient(0, 0, 0, BRICK_H);
+      g.addColorStop(0, shade(b.color, 0.38));
+      g.addColorStop(0.45, b.color);
+      g.addColorStop(1, shade(b.color, -0.28));
+      brickGradients.set(b.color, g);
+    }
+    c.save();
+    c.translate(b.x, b.y);
     c.fillStyle = g;
     c.beginPath();
-    c.roundRect(b.x, b.y, b.w, b.h, 7);
+    c.roundRect(0, 0, b.w, b.h, 7);
     c.fill();
     c.fillStyle = 'rgba(255, 255, 255, 0.38)';
     c.beginPath();
-    c.roundRect(b.x + 3, b.y + 3, b.w - 6, 4, 2);
+    c.roundRect(3, 3, b.w - 6, 4, 2);
     c.fill();
+    c.restore();
   }
 
-  // 球拍：白→浅蓝渐变 + 冷色辉光
-  const paddleGrad = c.createLinearGradient(paddleX, paddleY, paddleX, paddleY + paddleHeight);
-  paddleGrad.addColorStop(0, '#ffffff');
-  paddleGrad.addColorStop(1, '#bfe3ff');
+  // 球拍：白→浅蓝渐变 + 冷色辉光（渐变缓存，靠 translate 复用）
+  if (!paddleGradient) {
+    paddleGradient = c.createLinearGradient(0, 0, 0, paddleHeight);
+    paddleGradient.addColorStop(0, '#ffffff');
+    paddleGradient.addColorStop(1, '#bfe3ff');
+  }
   c.shadowColor = 'rgba(120, 190, 255, 0.85)';
   c.shadowBlur = 14;
-  c.fillStyle = paddleGrad;
+  c.fillStyle = paddleGradient;
+  c.save();
+  c.translate(paddleX, paddleY);
   c.beginPath();
-  c.roundRect(paddleX, paddleY, paddleWidth, paddleHeight, 7);
+  c.roundRect(0, 0, paddleWidth, paddleHeight, 7);
   c.fill();
+  c.restore();
   c.shadowBlur = 0;
 
   // 球：拖尾（越早越淡越小）+ 发光球体
@@ -481,13 +533,15 @@ const render = () => {
     c.fill();
   });
   c.globalAlpha = 1;
-  c.shadowColor = 'rgba(160, 220, 255, 0.9)';
-  c.shadowBlur = 16;
+  const glow = getBallGlow();
+  if (glow) {
+    const glowSize = BALL_R * 7;
+    c.drawImage(glow, ballX - glowSize / 2, ballY - glowSize / 2, glowSize, glowSize);
+  }
   c.fillStyle = '#ffffff';
   c.beginPath();
   c.arc(ballX, ballY, BALL_R, 0, Math.PI * 2);
   c.fill();
-  c.shadowBlur = 0;
 
   // 粒子
   for (const p of particles) {

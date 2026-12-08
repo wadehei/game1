@@ -21,10 +21,10 @@
       <button
         v-for="(cell, idx) in grid"
         :key="idx"
+        v-press="() => onTapCell(idx)"
         class="cell"
         :class="cellClass(idx)"
         :disabled="!!givenCells[idx] || gameEnded || paused"
-        @click="onTapCell(idx)"
       >
         <EmojiText v-if="cell" class="cell-emoji" :text="symbols[cell - 1]" />
       </button>
@@ -35,10 +35,10 @@
       <button
         v-for="(sym, i) in symbols"
         :key="sym"
+        v-press="() => onTapSymbol(i + 1)"
         class="palette-btn"
         :class="{ done: remainingCount(i + 1) === 0 }"
         :disabled="gameEnded || paused"
-        @click="onTapSymbol(i + 1)"
       >
         <EmojiText class="palette-emoji" :text="sym" />
         <span class="palette-count">{{ remainingCount(i + 1) }}</span>
@@ -79,6 +79,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { vPress } from '@/directives/press';
 import { useGameSounds } from '@/composables/useGameSounds';
 import { useGameProgress } from '@/composables/useGameProgress';
 import { useGameLifecycle } from '@/composables/useGameLifecycle';

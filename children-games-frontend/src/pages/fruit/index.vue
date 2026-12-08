@@ -60,6 +60,7 @@ import { getLevelOverride } from '@/api/game';
 import { speak, playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { createFrameThrottle } from '@/utils/frameThrottle';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
@@ -134,6 +135,8 @@ let lastSpawnAt = 0;
 let bgGradient: CanvasGradient | null = null;
 let gameEnded = false;
 let lastFrameTime = Date.now();
+// 高刷屏压到 60fps：下落/生成全部按时间判定，跳帧不影响节奏
+const frameThrottle = createFrameThrottle(60);
 
 let basketX = 150;
 // 篮子尺寸随画布宽度自适应（手机约 100px，宽屏略大）；原来固定 70px 对小朋友太小
@@ -287,6 +290,10 @@ const spawnFruit = () => {
 
 const gameLoop = () => {
   const now = Date.now();
+  if (!frameThrottle(now)) {
+    animationId = requestAnimationFrame(gameLoop);
+    return;
+  }
   const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
   lastFrameTime = now;
   // 生成与游戏循环同生命周期：rAF 停（窗口遮挡/后台/暂停）则不生成，

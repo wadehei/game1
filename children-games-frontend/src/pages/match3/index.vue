@@ -52,6 +52,7 @@
         <button
           v-for="cell in engine.flatCells.value"
           :key="cell.id"
+          v-press="() => engine.tapCell(cell.r, cell.c)"
           class="m3-cell"
           :class="{
             picked: engine.isSelected(cell.r, cell.c),
@@ -68,7 +69,6 @@
                 }
               : {}
           "
-          @click="engine.tapCell(cell.r, cell.c)"
         >
           <EmojiText :text="engine.theme.value[cell.kind]" />
         </button>
@@ -129,6 +129,7 @@
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { prefetch3d } from '@/utils/prefetch';
+import { vPress } from '@/directives/press';
 import { useMatch3Engine } from '@/composables/useMatch3Engine';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';

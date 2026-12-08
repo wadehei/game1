@@ -22,6 +22,7 @@
       <div
         v-for="(piece, index) in pieces"
         :key="index"
+        v-press="() => selectPiece(index)"
         class="puzzle-piece"
         :class="{
           empty: piece.isEmpty,
@@ -29,7 +30,6 @@
           movable: adjacentToEmpty.has(index) && !piece.isEmpty,
           'win-glow': gameWon && !piece.isEmpty,
         }"
-        @click="selectPiece(index)"
       >
         <img
           v-if="!piece.isEmpty"
@@ -75,6 +75,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { vPress } from '@/directives/press';
 import { useGameSounds } from '@/composables/useGameSounds';
 import { useGameProgress } from '@/composables/useGameProgress';
 import { useGameLifecycle } from '@/composables/useGameLifecycle';

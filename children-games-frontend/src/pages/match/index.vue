@@ -36,9 +36,9 @@
         <button
           v-for="item in leftItems"
           :key="item.id"
+          v-press="(e) => tapItem(item, 'left', e)"
           class="match-item"
           :class="itemClass(item, 'left')"
-          @click="tapItem(item, 'left', $event)"
         >
           <span v-if="item.emojiCount" class="emoji-count">
             <EmojiText v-for="n in item.emojiCount" :key="n" :text="item.emoji" />
@@ -54,9 +54,9 @@
         <button
           v-for="item in rightItems"
           :key="item.id"
+          v-press="(e) => tapItem(item, 'right', e)"
           class="match-item"
           :class="itemClass(item, 'right')"
-          @click="tapItem(item, 'right', $event)"
         >
           <span v-if="item.emojiCount" class="emoji-count">
             <EmojiText v-for="n in item.emojiCount" :key="n" :text="item.emoji" />
@@ -101,6 +101,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
+import { vPress } from '@/directives/press';
 import { useGameSounds } from '@/composables/useGameSounds';
 import { useGameProgress } from '@/composables/useGameProgress';
 import { useGameLifecycle } from '@/composables/useGameLifecycle';

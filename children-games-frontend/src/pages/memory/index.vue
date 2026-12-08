@@ -37,10 +37,10 @@
       <div
         v-for="(card, index) in cards"
         :key="index"
+        v-press="() => onFlip(index)"
         class="card"
         :class="{ flipped: card.flipped || card.matched, matched: card.matched }"
         :style="{ animationDelay: `${index * 0.05}s` }"
-        @click="onFlip(index)"
       >
         <div class="card-inner">
           <div class="card-front">
@@ -85,6 +85,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
 import { prefetch3d } from '@/utils/prefetch';
+import { vPress } from '@/directives/press';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';

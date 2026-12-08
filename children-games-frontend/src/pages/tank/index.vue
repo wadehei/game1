@@ -39,7 +39,7 @@
       >
         <span><EmojiText text="◀️" /></span>
       </div>
-      <div class="control-btn fire-btn" @click="engine.fire" @touchstart.prevent="engine.fire">
+      <div class="control-btn fire-btn" @pointerdown.prevent="engine.fire">
         <span><EmojiText text="🔥" /></span>
       </div>
       <div

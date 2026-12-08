@@ -7,6 +7,7 @@ import { GAME_PAUSE_EVENT, GAME_RESUME_EVENT } from '@/utils/gameEvents';
 import { getLevelOverride } from '@/api/game';
 import { playVoice } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { createFrameThrottle } from '@/utils/frameThrottle';
 import { ImageLoader } from '@/utils/imageLoader';
 import tankPlayerSvg from '@/static/images/games/tank/tank-player.svg';
 import tankEnemySvg from '@/static/images/games/tank/tank-enemy.svg';
@@ -154,6 +155,8 @@ export function useTankEngine() {
   let bgCanvasHeight = 0;
   // perf: frame time tracking for fps-independent enemy fire rate
   let lastFrameTime = Date.now();
+  // 高刷屏压到 60fps：update 里 dt 由 lastFrameTime 推，跳帧速度不变
+  const frameThrottle = createFrameThrottle(60);
 
   const tankImages = new ImageLoader();
 
@@ -270,6 +273,10 @@ export function useTankEngine() {
   };
 
   const gameLoop = () => {
+    if (!frameThrottle(Date.now())) {
+      animationId = requestAnimationFrame(gameLoop);
+      return;
+    }
     update();
     render();
     if (!gameEnded && !paused.value && autoFireInterval === null) {
