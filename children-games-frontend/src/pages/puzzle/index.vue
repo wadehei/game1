@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="puzzle-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -50,6 +50,7 @@
       :show="!started"
       icon="🧩"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -59,7 +60,9 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '恭喜通关！' : '时间到，再试一次！'"
+      :title="gameWon ? winTitle : '时间到，再试一次！'"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -89,6 +92,7 @@ import { getLevelOverride } from '@/api/game';
 import { speak, playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
@@ -127,8 +131,14 @@ const assist = useAdaptiveAssist('puzzle');
 let timer: ReturnType<typeof setInterval> | null = null;
 let gameEnded = false;
 
-// 后台难度覆盖（gridSize / timeLimit）
-const levelOverride = ref<{ gridSize?: number; timeLimit?: number } | null>(null);
+// 后台难度覆盖（gridSize / timeLimit）；每日挑战规则也走这里合并
+const levelOverride = ref<Record<string, number | boolean> | null>(null);
+
+// 每日挑战：进入页面瞬间读一次
+const dailyRule = getActiveDailyRule('puzzle');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 const gridSize = computed(() => {
   const fromOverride = levelOverride.value?.gridSize;
@@ -150,8 +160,10 @@ const levelTimeLimit = computed(() => {
 });
 
 const applyLevelConfig = async (level: number) => {
-  // 后台难度覆盖优先（离线/未配置时用内置公式）
-  levelOverride.value = await getLevelOverride('puzzle', level);
+  // 后台难度覆盖最高；每日挑战规则次之（盖住内置公式与自适应补偿）
+  const remote = await getLevelOverride('puzzle', level);
+  const daily = getActiveDailyRule('puzzle');
+  levelOverride.value = daily ? { ...daily.config, ...(remote || {}) } : remote;
 };
 const currentImage = computed(() => images[(currentLevel.value - 1) % images.length]);
 
@@ -446,8 +458,9 @@ const nextLevel = async () => {
 onMounted(async () => {
   sounds.init();
 
-  // 续关：从上次通关的关卡继续
-  currentLevel.value = await loadStartLevel();
+  // 续关：从上次通关的关卡继续；每日挑战固定在第 1 关
+  const startLevel = await loadStartLevel();
+  currentLevel.value = getActiveDailyRule('puzzle') ? 1 : startLevel;
   await applyLevelConfig(currentLevel.value);
   tryBegin();
 });

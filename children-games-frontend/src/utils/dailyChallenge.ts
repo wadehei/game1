@@ -65,6 +65,33 @@ export const DAILY_RULES: readonly DailyGameRule[] = [
       { title: '两颗心，稳着接', config: { targetScore: 100, lives: 2, bombChance: 0.16 } },
     ],
   },
+  {
+    gameId: 'puzzle',
+    name: '拼图游戏',
+    variants: [
+      { title: '4×4 拼图，150 秒', config: { gridSize: 4, timeLimit: 150 } },
+      { title: '3×3 快拼，70 秒', config: { gridSize: 3, timeLimit: 70 } },
+      { title: '5×5 大拼图，240 秒', config: { gridSize: 5, timeLimit: 240 } },
+    ],
+  },
+  {
+    gameId: 'sudoku',
+    name: '动物数独',
+    variants: [
+      { title: '4×4 数独，只给 7 格', config: { gridSize: 4, prefilled: 7, timeLimit: 120 } },
+      { title: '4×4 数独，90 秒', config: { gridSize: 4, prefilled: 9, timeLimit: 90 } },
+      { title: '6×6 数独，给 14 格', config: { gridSize: 6, prefilled: 14, timeLimit: 300 } },
+    ],
+  },
+  {
+    gameId: 'match3',
+    name: '消消乐',
+    variants: [
+      { title: '300 分，20 步', config: { targetScore: 300, moves: 20, kinds: 5 } },
+      { title: '400 分，18 步，6 种图案', config: { targetScore: 400, moves: 18, kinds: 6 } },
+      { title: '250 分，14 步', config: { targetScore: 250, moves: 14, kinds: 4 } },
+    ],
+  },
 ];
 
 /** 本地日期键 `YYYY-MM-DD`（按设备本地时区，跨时区不做统一——家庭场景足够） */

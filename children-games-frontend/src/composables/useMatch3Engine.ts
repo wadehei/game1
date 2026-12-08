@@ -6,6 +6,7 @@ import { useGameLifecycle } from '@/composables/useGameLifecycle';
 import { getLevelOverride } from '@/api/game';
 import { speak, playVoice } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 
 export interface Cell {
   id: number;
@@ -325,25 +326,30 @@ export function useMatch3Engine() {
   // ── 关卡装载 ──
   const setupLevel = (level: number) => {
     const defaults = defaultLevelConfig('match3', level);
-    levelConfig.value = { ...defaults };
+    // 每日挑战规则（重开一局也要保持挑战参数）
+    const daily = getActiveDailyRule('match3');
+    const config = daily ? { ...defaults, ...daily.config } : defaults;
+    levelConfig.value = { ...config };
     gameEnded = false;
     showResult.value = false;
     selected.value = null;
     busy.value = false;
     score.value = 0;
     combo.value = 1;
-    movesLeft.value = Number(defaults.moves) || 20;
-    targetScore.value = Number(defaults.targetScore) || 200;
+    movesLeft.value = Number(config.moves) || 20;
+    targetScore.value = Number(config.targetScore) || 200;
     buildBoard();
   };
 
   const applyLevelConfig = async (level: number) => {
     const defaults = defaultLevelConfig('match3', level);
+    const daily = getActiveDailyRule('match3');
+    const config = daily ? { ...defaults, ...daily.config } : defaults;
     try {
       const remote = await getLevelOverride('match3', level);
-      levelConfig.value = { ...defaults, ...(remote || {}) };
+      levelConfig.value = { ...config, ...(remote || {}) };
     } catch {
-      levelConfig.value = { ...defaults };
+      levelConfig.value = { ...config };
     }
     gameEnded = false;
     showResult.value = false;
@@ -397,8 +403,9 @@ export function useMatch3Engine() {
 
   const onMountedSetup = async () => {
     const start = await loadStartLevel();
-    currentLevel.value = start;
-    await applyLevelConfig(start);
+    // 每日挑战固定在第 1 关
+    currentLevel.value = getActiveDailyRule('match3') ? 1 : start;
+    await applyLevelConfig(currentLevel.value);
   };
 
   return {

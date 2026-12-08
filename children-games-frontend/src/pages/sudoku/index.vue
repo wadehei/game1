@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="sudoku-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -53,6 +53,7 @@
       :show="!started"
       icon="🐾"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -62,8 +63,10 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '数独完成啦！' : '时间到了，再试一次！'"
+      :title="gameWon ? winTitle : '时间到了，再试一次！'"
       :info="gameWon ? `用时 ${elapsedSec} 秒 · 错 ${mistakes} 次` : '慢慢想，不着急'"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -93,6 +96,7 @@ import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { getLevelOverride } from '@/api/game';
 import { playVoice, speak } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import { generatePuzzle, findConflicts, type SudokuPuzzle } from '@/utils/sudokuEngine';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
@@ -106,6 +110,12 @@ import { haptic } from '@/utils/haptics';
 const router = useRouter();
 const sounds = useGameSounds();
 const { loadStartLevel, saveProgress: saveGameProgress, recordPlay } = useGameProgress('sudoku');
+
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
+const dailyRule = getActiveDailyRule('sudoku');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '数独完成啦！';
 const assist = useAdaptiveAssist('sudoku');
 
 const currentLevel = ref(1);
@@ -324,15 +334,21 @@ const nextLevel = async (): Promise<void> => {
 const applyLevelConfig = async (level: number): Promise<void> => {
   const base = defaultLevelConfig('sudoku', level);
   levelConfig.value = { ...base };
+  // 自适应辅助：连败后加时 / 增加预填格（孩子无感知）
+  const assistLevel = assist.level();
+  if (assistLevel >= 1) levelConfig.value.timeLimit += 30;
+  if (assistLevel >= 2) levelConfig.value.prefilled += 2;
+  // 每日挑战规则：盖住公式与自适应补偿，保证「人人同一局」
+  const daily = getActiveDailyRule('sudoku');
+  if (daily) {
+    levelConfig.value = { ...levelConfig.value, ...daily.config } as Record<string, number>;
+  }
+  // 后台难度覆盖最高
   const override = await getLevelOverride('sudoku', level);
   if (override) {
     // sudoku 的字段白名单全为数值（gridSize/prefilled/timeLimit）
     levelConfig.value = { ...levelConfig.value, ...override } as Record<string, number>;
   }
-  // 自适应辅助：连败后加时 / 增加预填格（孩子无感知）
-  const assistLevel = assist.level();
-  if (assistLevel >= 1) levelConfig.value.timeLimit += 30;
-  if (assistLevel >= 2) levelConfig.value.prefilled += 2;
 };
 
 // ── 暂停（手动 + 护眼） ──
@@ -387,7 +403,9 @@ const quitGame = (): void => {
 
 onMounted(async () => {
   sounds.init();
-  currentLevel.value = await loadStartLevel();
+  // 续关：从上次通关的关卡继续；每日挑战固定在第 1 关
+  const startLevel = await loadStartLevel();
+  currentLevel.value = getActiveDailyRule('sudoku') ? 1 : startLevel;
   await applyLevelConfig(currentLevel.value);
   tryBegin();
 });

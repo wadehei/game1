@@ -20,6 +20,7 @@ import {
   shiftDateKey,
 } from '@/utils/dailyChallenge';
 import { storage } from '@/utils/storage';
+import { games } from '@/utils/gameCatalog';
 
 describe('dailyChallenge', () => {
   beforeEach(() => {
@@ -52,10 +53,34 @@ describe('dailyChallenge', () => {
   });
 
   it('相邻日期的挑战游戏会轮换', () => {
-    const games = ['2026-12-08', '2026-12-09', '2026-12-10'].map(
+    const picked = ['2026-12-08', '2026-12-09', '2026-12-10'].map(
       (k) => dailyChallengeFor(k).gameId
     );
-    expect(new Set(games).size).toBe(3); // 三天三个不同游戏
+    expect(new Set(picked).size).toBe(3); // 三天三个不同游戏
+  });
+
+  it('规则池结构完整（新增游戏时必须补齐名称与数值参数）', () => {
+    expect(DAILY_RULES.length).toBeGreaterThanOrEqual(6);
+    const ids = DAILY_RULES.map((r) => r.gameId);
+    expect(new Set(ids).size).toBe(ids.length); // 不允许重复登记
+    for (const rule of DAILY_RULES) {
+      expect(rule.name.trim(), `${rule.gameId} 缺名称`).not.toBe('');
+      expect(rule.variants.length, `${rule.gameId} 档位太少`).toBeGreaterThanOrEqual(2);
+      for (const variant of rule.variants) {
+        expect(variant.title.trim(), `${rule.gameId} 缺规则名`).not.toBe('');
+        const values = Object.values(variant.config);
+        expect(values.length, `${rule.gameId} 规则没有参数`).toBeGreaterThan(0);
+        expect(
+          values.every((v) => typeof v === 'number' && Number.isFinite(v)),
+          `${rule.gameId} 参数必须是有限数字`
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('规则池里的游戏都在大厅目录里（否则卡片会指向不存在的游戏）', () => {
+    const lobbyIds = new Set(games.map((g) => g.id));
+    expect(DAILY_RULES.filter((r) => !lobbyIds.has(r.gameId)).map((r) => r.gameId)).toEqual([]);
   });
 
   it('返回的 config 是副本，改动不会污染规则池', () => {

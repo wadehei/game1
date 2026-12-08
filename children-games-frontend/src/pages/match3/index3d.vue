@@ -5,7 +5,7 @@
       :items="engine.headerItems.value"
       :muted="engine.sounds.isMuted.value"
       header-class="match3d-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="engine.sounds.toggleSound"
       @go-back="router.back()"
       @select-level="engine.showLevelSelect.value = true"
@@ -66,6 +66,7 @@
       :show="!started"
       icon="🍬"
       :title="`第 ${engine.currentLevel.value} 关`"
+      :goal="dailyGoal"
       @begin="started = true"
     />
 
@@ -75,12 +76,14 @@
       :won="engine.gameWon.value"
       :stars="engine.stars.value"
       :icon="engine.gameWon.value ? '🎉' : '💪'"
-      :title="engine.gameWon.value ? '消除大成功！' : '步数用完啦，再试一次！'"
+      :title="engine.gameWon.value ? winTitle : '步数用完啦，再试一次！'"
       :info="
         engine.gameWon.value
           ? `用了 ${engine.movesUsed.value} 步，得到 ${engine.score.value} 分`
           : `还差 ${engine.targetScore.value - engine.score.value} 分，加油！`
       "
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="engine.restartGame"
       @next="engine.nextLevel"
     />
@@ -117,9 +120,16 @@ import EmojiText from '@/components/EmojiText.vue';
 import { createMatch3Board3D, type Match3Board3D } from './match3d';
 import { detectWebGL, startFpsGuard, type FpsGuard } from '@/composables/use3dGuard';
 import { setGameMode } from '@/utils/modePreference';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 
 const router = useRouter();
 const engine = useMatch3Engine();
+
+// 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
+const dailyRule = getActiveDailyRule('match3');
+const isDaily = !!dailyRule;
+const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const winTitle = isDaily ? '挑战完成！' : '消除大成功！';
 
 const containerRef = ref<HTMLElement | null>(null);
 const loading = ref(true);
