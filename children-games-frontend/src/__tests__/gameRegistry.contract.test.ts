@@ -3,12 +3,19 @@
  *
  * 任何一处漂移（漏登记/多登记/计分方向不一致/缺路由/缺难度公式）这里直接红灯。
  * 历史事故：GAME_RULES 漏 match 致进度上报 400 上过生产；成就 desc 硬编码 8/11/13 三次漂移。
+ *
+ * 守护范围：gameMeta.GAMES、gameCatalog.games、levelDefaults.LEVEL_FIELD_DEFS、
+ * 路由 /{id}、dailyChallenge.DAILY_RULES（池内 id 必须已登记）、
+ * gameGoals.GAME_GOALS（不得有注册表之外的幽灵 key）。
+ * 注：规则池允许少于注册表——不是每款游戏都要进每日挑战，不做全覆盖断言。
  */
 import { describe, expect, it } from 'vitest';
 import { SINGLE_PLAYER_GAMES, SINGLE_PLAYER_GAME_IDS } from '@children-games/shared';
 import { GAMES } from '@/utils/gameMeta';
 import { games as CATALOG } from '@/utils/gameCatalog';
 import { LEVEL_FIELD_DEFS, defaultLevelConfig } from '@/utils/levelDefaults';
+import { DAILY_RULES } from '@/utils/dailyChallenge';
+import { GAME_GOALS } from '@/utils/gameGoals';
 import router from '@/router';
 
 const registryIds = [...SINGLE_PLAYER_GAME_IDS];
@@ -52,5 +59,15 @@ describe('前端游戏注册表契约（漂移即红）', () => {
 
   it('注册表自身无重复 id', () => {
     expect(new Set(registryIds).size).toBe(registryIds.length);
+  });
+
+  it('每日挑战规则池的 gameId 全部已登记在注册表', () => {
+    const unknown = DAILY_RULES.map((r) => r.gameId).filter((id) => !registryIds.includes(id));
+    expect(unknown, `规则池出现未登记游戏：${unknown.join(', ')}`).toEqual([]);
+  });
+
+  it('开场目标文案没有注册表之外的幽灵条目', () => {
+    const ghosts = Object.keys(GAME_GOALS).filter((id) => !registryIds.includes(id));
+    expect(ghosts, `文案残留已下线游戏：${ghosts.join(', ')}`).toEqual([]);
   });
 });

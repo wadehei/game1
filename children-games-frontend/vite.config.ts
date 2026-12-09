@@ -22,8 +22,9 @@ export default defineConfig(async ({ mode }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         globIgnores: [
           'stats.html',
-          // 重包不进首访预缓存：three-vendor 187KB(gzip) + 对战房间 39KB(gzip)
-          // 合计约占预缓存一半。首次打开时省下这部分带宽给当前要玩的游戏，
+          // 重包不进首访预缓存：three-vendor 与对战房间 chunk（gzip 合计约 170KB，
+          // 具体体积以每次 build 输出为准，别在注释里写死会漂移的数值）。
+          // 首次打开时省下这部分带宽给当前要玩的游戏，
           // 改由下面的 runtimeCaching 在真正进入 3D / 对战后再落盘（第二次起离线可用）
           'assets/js/three-vendor-*.js',
           'assets/js/room-*.js',
@@ -114,7 +115,7 @@ export default defineConfig(async ({ mode }) => ({
         manualChunks: {
           // Vue 核心生态
           'vue-vendor': ['vue', 'vue-router', 'pinia'],
-          // Three.js 单独打包（~600KB），仅在 3D 页面加载
+          // Three.js 单独打包（体积大，仅在 3D 页面加载；实际大小见 build 输出）
           'three-vendor': ['three'],
         },
         chunkFileNames: 'assets/js/[name]-[hash].js',
