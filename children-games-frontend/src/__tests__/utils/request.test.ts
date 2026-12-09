@@ -81,6 +81,33 @@ describe('request (api)', () => {
       expect(api.put).toBeTypeOf('function');
       expect(api.delete).toBeTypeOf('function');
     });
+
+    it('api.get 第三参透传 axios config（弱网短超时用）', () => {
+      const getSpy = vi.spyOn(capturedInstance, 'get').mockReturnValue(Promise.resolve({}) as any);
+      try {
+        api.get('/game/progress/puzzle', undefined, { timeout: 2500 });
+
+        expect(getSpy).toHaveBeenCalledWith('/game/progress/puzzle', {
+          params: undefined,
+          timeout: 2500,
+        });
+      } finally {
+        getSpy.mockRestore();
+      }
+    });
+
+    it('api.get 不传第三参时只带 params，行为与原来一致', () => {
+      const getSpy = vi.spyOn(capturedInstance, 'get').mockReturnValue(Promise.resolve({}) as any);
+      try {
+        api.get('/game/leaderboard/puzzle', { limit: 10 });
+
+        expect(getSpy).toHaveBeenCalledWith('/game/leaderboard/puzzle', {
+          params: { limit: 10 },
+        });
+      } finally {
+        getSpy.mockRestore();
+      }
+    });
   });
 
   describe('request interceptor', () => {

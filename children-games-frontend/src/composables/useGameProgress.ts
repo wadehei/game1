@@ -13,10 +13,22 @@ interface LocalProgress {
   stars?: number;
 }
 
+/** 缓存来自用户可改的 localStorage，脏数据不能把关卡带飞 */
+function sanitizeLevel(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
+}
+
 function readLocalProgress(gameId: string): LocalProgress | null {
   try {
     const raw = storage.getItem(localKey(gameId));
-    return raw ? (JSON.parse(raw) as LocalProgress) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LocalProgress> | null;
+    return {
+      level: sanitizeLevel(parsed?.level),
+      score: Number(parsed?.score) || 0,
+      stars: Number(parsed?.stars) || 0,
+    };
   } catch {
     return null;
   }
@@ -24,8 +36,8 @@ function readLocalProgress(gameId: string): LocalProgress | null {
 
 /**
  * 游戏进度读写
- * - 进入游戏时读取云端进度续关（store → API → 本地缓存 → 第1关）
- * - 通关保存时优先上云，失败时写本地缓存，下次联网后以较高进度为准
+ * - 进入游戏时取起始关卡：store 快路径 → 云端 → 本地缓存，三者取最大，断网也能续关
+ * - 通关保存时优先上云，失败时写本地缓存，下次开局以较高进度续关
  */
 export function useGameProgress(gameId: string) {
   const gameStore = useGameStore();
@@ -33,17 +45,23 @@ export function useGameProgress(gameId: string) {
   const loadStartLevel = async (): Promise<number> => {
     // 行为埋点：每局开局（漏斗口径=读到起始关卡的瞬间，含 mode 由当前路由推断）
     track({ type: 'game_start', gameId, mode: currentMode() });
+    const localLevel = readLocalProgress(gameId)?.level || 1;
     const cached = gameStore.getProgress(gameId);
+    // 快路径保持原样：store 已有进度时不打云端，只补上本地缓存里更高的那一档
     if (cached && cached.currentLevel > 1) {
-      return cached.currentLevel;
+      return Math.max(cached.currentLevel, localLevel);
+    }
+    // 明确离线时不干等 10s 超时，本地缓存直接兜底
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return localLevel;
     }
     try {
       const progress = await getGameProgress(gameId);
       gameStore.updateProgress(gameId, progress);
-      return progress?.currentLevel || 1;
+      // 云端可能因换设备/服务端落后而低于本地，取较大值避免关卡被打回
+      return Math.max(sanitizeLevel(progress?.currentLevel), localLevel);
     } catch {
-      const local = readLocalProgress(gameId);
-      return local?.level || 1;
+      return localLevel;
     }
   };
 

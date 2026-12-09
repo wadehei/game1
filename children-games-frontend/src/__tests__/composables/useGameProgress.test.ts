@@ -111,6 +111,69 @@ describe('useGameProgress', () => {
 
       expect(level).toBe(1);
     });
+
+    it('在线时本地缓存高于云端也不被覆盖（P2 回归）', async () => {
+      mockGetProgress.mockResolvedValue({ currentLevel: 1 } as any);
+      localStorage.setItem('game_progress_puzzle', JSON.stringify({ level: 7 }));
+
+      const { loadStartLevel } = useGameProgress('puzzle');
+
+      expect(await loadStartLevel()).toBe(7);
+    });
+
+    it('在线时云端高于本地缓存仍取云端', async () => {
+      mockGetProgress.mockResolvedValue({ currentLevel: 9 } as any);
+      localStorage.setItem('game_progress_puzzle', JSON.stringify({ level: 4 }));
+
+      const { loadStartLevel } = useGameProgress('puzzle');
+
+      expect(await loadStartLevel()).toBe(9);
+    });
+
+    it('store 快路径也并入本地缓存的更高值，且不打云端', async () => {
+      const mockStore = {
+        getProgress: vi.fn().mockReturnValue({ currentLevel: 3 }),
+        updateProgress: vi.fn(),
+      };
+      vi.mocked(useGameStore).mockReturnValue(mockStore as any);
+      localStorage.setItem('game_progress_puzzle', JSON.stringify({ level: 8 }));
+
+      const { loadStartLevel } = useGameProgress('puzzle');
+
+      expect(await loadStartLevel()).toBe(8);
+      expect(mockGetProgress).not.toHaveBeenCalled();
+    });
+
+    it('明确离线时直接读本地缓存，不发云端请求（P4）', async () => {
+      const onLineSpy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      localStorage.setItem('game_progress_balloon', JSON.stringify({ level: 6 }));
+      try {
+        const { loadStartLevel } = useGameProgress('balloon');
+
+        expect(await loadStartLevel()).toBe(6);
+        expect(mockGetProgress).not.toHaveBeenCalled();
+      } finally {
+        onLineSpy.mockRestore();
+      }
+    });
+
+    it('本地缓存字段非法时安全回退到第 1 关', async () => {
+      mockGetProgress.mockRejectedValue(new Error('Network error'));
+      localStorage.setItem('game_progress_balloon', JSON.stringify({ level: 'oops', score: 'x' }));
+
+      const { loadStartLevel } = useGameProgress('balloon');
+
+      expect(await loadStartLevel()).toBe(1);
+    });
+
+    it('本地缓存不是合法 JSON 时安全回退到第 1 关', async () => {
+      mockGetProgress.mockRejectedValue(new Error('Network error'));
+      localStorage.setItem('game_progress_balloon', '{broken');
+
+      const { loadStartLevel } = useGameProgress('balloon');
+
+      expect(await loadStartLevel()).toBe(1);
+    });
   });
 
   describe('saveProgress', () => {

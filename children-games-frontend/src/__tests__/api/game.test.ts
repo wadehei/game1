@@ -83,9 +83,21 @@ describe('api/game', () => {
 
       const result = await getGameProgress('gomoku');
 
-      expect(mockedApi.get).toHaveBeenCalledWith('/game/progress/gomoku');
+      expect(mockedApi.get).toHaveBeenCalledWith('/game/progress/gomoku', undefined, {
+        timeout: 2500,
+      });
       expect(result).toEqual(mockProgress);
       expect(result.gameId).toBe('gomoku');
+    });
+
+    it('只给本请求 2.5s 短超时，不影响其它 get 接口', async () => {
+      mockedApi.get.mockResolvedValue({ currentLevel: 1 });
+
+      await getGameProgress('puzzle');
+
+      expect(mockedApi.get).toHaveBeenCalledWith('/game/progress/puzzle', undefined, {
+        timeout: 2500,
+      });
     });
   });
 
@@ -227,7 +239,9 @@ describe('api/game', () => {
 
       const result = await getLevelOverride('gomoku', 5);
 
-      expect(mockedApi.get).toHaveBeenCalledWith('/level/gomoku/5');
+      expect(mockedApi.get).toHaveBeenCalledWith('/level/gomoku/5', undefined, {
+        timeout: 2500,
+      });
       expect(result).toEqual({ timeLimit: 60, hintCount: 2 });
     });
 

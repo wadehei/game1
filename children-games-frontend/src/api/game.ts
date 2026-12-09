@@ -30,7 +30,11 @@ export const getAllProgress = async (): Promise<GameProgress[]> => {
 
 // 获取单个游戏进度
 export const getGameProgress = async (gameId: string): Promise<GameProgress> => {
-  const result = await api.get<GameProgress>(`/game/progress/${gameId}`);
+  // 弱网下 2.5s 拿不到就交给 useGameProgress 的本地缓存兜底；
+  // 只覆盖本请求，不改全局 10s 超时，其它接口不受影响
+  const result = await api.get<GameProgress>(`/game/progress/${gameId}`, undefined, {
+    timeout: 2500,
+  });
   return result;
 };
 
@@ -114,7 +118,12 @@ export const getLevelOverride = async (
   level: number
 ): Promise<LevelOverride | null> => {
   try {
-    const result = await api.get<{ override: LevelOverride | null }>(`/level/${gameId}/${level}`);
+    // 与 getGameProgress 一致：弱网下 2.5s 拿不到就回退内置公式，别让开局干等
+    const result = await api.get<{ override: LevelOverride | null }>(
+      `/level/${gameId}/${level}`,
+      undefined,
+      { timeout: 2500 }
+    );
     return result?.override || null;
   } catch {
     return null;

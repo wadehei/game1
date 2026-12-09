@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import type { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
 import { API_ORIGIN } from './apiOrigin';
 import { storage } from '@/utils/storage';
 import { showToast } from '@/utils/toastBus';
@@ -109,8 +109,10 @@ instance.interceptors.response.use(
 
 export const api = {
   // 响应拦截器已解包为 res.data.data，这里将类型对齐为直接返回业务数据
-  get: <T = unknown>(url: string, params?: Record<string, unknown>) =>
-    instance.get(url, { params }) as Promise<T>,
+  // config 可选：仅个别请求需要覆盖默认 10s 超时（弱网下别让开局干等）；
+  // 不传时行为与原来完全一致（只有 params 进入 axios 配置）
+  get: <T = unknown>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig) =>
+    instance.get(url, { params, ...config }) as Promise<T>,
   post: <T = unknown>(url: string, data?: unknown) => instance.post(url, data) as Promise<T>,
   put: <T = unknown>(url: string, data?: unknown) => instance.put(url, data) as Promise<T>,
   delete: <T = unknown>(url: string, data?: unknown) =>
