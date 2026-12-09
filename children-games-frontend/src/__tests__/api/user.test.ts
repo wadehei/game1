@@ -260,6 +260,24 @@ describe('api/user', () => {
       expect(result).toEqual(mockInfo);
       expect(localStorage.getItem('userInfo')).toBeTruthy();
     });
+
+    it('传入 timeoutMs 时透传短超时（首页弱网用），不传时保持原调用形态', async () => {
+      const mockInfo = {
+        id: 1,
+        nickname: 'Kid',
+        avatar: '🐰',
+        level: 1,
+        totalStars: 0,
+      };
+      mockedApi.get.mockResolvedValue(mockInfo);
+
+      await getUserInfo(2500);
+      expect(mockedApi.get).toHaveBeenCalledWith('/user/info', undefined, { timeout: 2500 });
+
+      mockedApi.get.mockClear();
+      await getUserInfo();
+      expect(mockedApi.get).toHaveBeenCalledWith('/user/info');
+    });
   });
 
   describe('updateUserInfo', () => {

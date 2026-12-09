@@ -132,9 +132,13 @@ export const getProfiles = async (): Promise<FamilyProfile[]> => {
 };
 
 // 获取用户信息
-export const getUserInfo = async () => {
+// timeoutMs 可选：首页在弱网下只需快速判定登录态，不必等全局 10s；
+// 个人中心不传，保持默认超时以确保能拉到最新资料（含头像历史）
+export const getUserInfo = async (timeoutMs?: number) => {
   const userStore = useUserStore();
-  const result = await api.get<UserInfo>('/user/info');
+  const result = timeoutMs
+    ? await api.get<UserInfo>('/user/info', undefined, { timeout: timeoutMs })
+    : await api.get<UserInfo>('/user/info');
   userStore.setUserInfo(result);
   return result;
 };

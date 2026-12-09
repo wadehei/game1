@@ -281,7 +281,7 @@ onMounted(async () => {
   prefetchOnIdle(pickPrefetchTargets());
   // 先验证用户登录状态（401/404 需跳转）
   try {
-    await getUserInfo();
+    await getUserInfo(2500);
   } catch (e: unknown) {
     const status = isAxiosError(e) ? e.response?.status : undefined;
     if (status === 401 || status === 404) {
