@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="claw-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -75,6 +75,7 @@
       :show="!started"
       icon="🧸"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -84,8 +85,10 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🧸' : '💪'"
-      :title="gameWon ? '全部抓到啦！' : '时间到了，再试一次！'"
+      :title="gameWon ? winTitle : '时间到了，再试一次！'"
       :info="gameWon ? `抓到 ${collected} 只礼物` : '看准再按，不着急'"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -115,6 +118,7 @@ import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import EmojiText from '@/components/EmojiText.vue';
 import { useClawGame } from './useClawGame';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import { onMounted } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
@@ -122,6 +126,8 @@ import { floatText } from '@/utils/fx';
 import { haptic } from '@/utils/haptics';
 
 const router = useRouter();
+const { isDaily, dailyGoal } = useDailyGoal('claw');
+const winTitle = isDaily ? '挑战完成！' : '全部抓到啦！';
 
 // 逻辑层（2D/3D 共用）：巡航/下爪判定/计时/进度上报；巡航宽度注入导轨 DOM 宽
 const railRef = ref<HTMLElement | null>(null);

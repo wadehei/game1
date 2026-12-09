@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="engine.sounds.isMuted.value"
       header-class="tank-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="engine.sounds.toggleSound"
       @go-back="router.back()"
       @select-level="engine.openLevelSelect"
@@ -61,6 +61,7 @@
       :show="!engine.started.value"
       icon="🚀"
       :title="`第 ${engine.currentLevel.value} 关`"
+      :goal="dailyGoal"
       @begin="engine.beginPlay"
     />
 
@@ -70,7 +71,9 @@
       :won="engine.gameWon.value"
       :stars="engine.stars.value"
       :icon="engine.gameWon.value ? '🎉' : '💪'"
-      :title="engine.gameWon.value ? '恭喜通关！' : '差一点点，再来一次！'"
+      :title="engine.gameWon.value ? winTitle : '差一点点，再来一次！'"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="engine.restartGame"
       @next="engine.nextLevel"
     />
@@ -98,6 +101,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useTankEngine } from '@/composables/useTankEngine';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import EmojiText from '@/components/EmojiText.vue';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
@@ -107,6 +111,8 @@ import PauseMenu from '@/components/PauseMenu.vue';
 
 const router = useRouter();
 const engine = useTankEngine();
+const { isDaily, dailyGoal } = useDailyGoal('tank');
+const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 

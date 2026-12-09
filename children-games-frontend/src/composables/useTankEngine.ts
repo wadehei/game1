@@ -5,6 +5,7 @@ import { useGameProgress } from '@/composables/useGameProgress';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { GAME_PAUSE_EVENT, GAME_RESUME_EVENT } from '@/utils/gameEvents';
 import { getLevelOverride } from '@/api/game';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import { playVoice } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 import { createFrameThrottle } from '@/utils/frameThrottle';
@@ -678,6 +679,8 @@ export function useTankEngine() {
 
   // ── 选关 ──
   const openLevelSelect = () => {
+    // 每日挑战固定在第 1 关，跳关会破坏「人人同一局」
+    if (getActiveDailyRule('tank')) return;
     if (!gameEnded) {
       levelSelectPaused = true;
       pauseLoop();
@@ -701,6 +704,11 @@ export function useTankEngine() {
       enemyCount: Math.max(2, base.enemyCount - a),
       enemyFireRate: base.enemyFireRate * (1 - 0.2 * a),
     };
+    // 每日挑战规则（普通游玩时返回 null，行为完全不变）
+    const daily = getActiveDailyRule('tank');
+    if (daily) {
+      levelConfig.value = { ...levelConfig.value, ...daily.config };
+    }
     const override = await getLevelOverride('tank', level);
     if (override && currentLevel.value === level) {
       levelConfig.value = { ...levelConfig.value, ...override };
@@ -737,7 +745,8 @@ export function useTankEngine() {
       player.x = Math.max(0, Math.min(player.x, gameCanvas.canvasWidth.value - player.width));
     });
     addEventListeners();
-    currentLevel.value = await loadStartLevel();
+    const startLevel = await loadStartLevel();
+    currentLevel.value = getActiveDailyRule('tank') ? 1 : startLevel;
     await applyLevelConfig(currentLevel.value);
     tryBegin();
   };

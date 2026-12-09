@@ -70,4 +70,39 @@ describe('前端游戏注册表契约（漂移即红）', () => {
     const ghosts = Object.keys(GAME_GOALS).filter((id) => !registryIds.includes(id));
     expect(ghosts, `文案残留已下线游戏：${ghosts.join(', ')}`).toEqual([]);
   });
+
+  it('开场门文案一致：13 款主页面都有开场门且传了 game 与 :goal', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    // vitest 下 import.meta.url 不是 file: scheme，改用 cwd 两级探测
+    const pagesDir = [
+      resolve(process.cwd(), 'src', 'pages'),
+      resolve(process.cwd(), 'children-games-frontend', 'src', 'pages'),
+    ].find((d) => existsSync(d));
+    expect(pagesDir, '找不到 src/pages 目录').toBeTruthy();
+    for (const id of registryIds) {
+      const page = resolve(pagesDir!, id, 'index.vue');
+      expect(existsSync(page), `${id} 缺少主页面`).toBe(true);
+      const src = readFileSync(page, 'utf-8');
+      expect(src.includes('<GameStartGate'), `${id} 主页面缺少开场门`).toBe(true);
+      expect(src.includes(`game="${id}"`), `${id} 开场门缺 game`).toBe(true);
+      expect(src.includes(':goal='), `${id} 开场门缺 :goal（挑战标题无处显示）`).toBe(true);
+      expect(src.includes('useDailyGoal('), `${id} 未接 useDailyGoal`).toBe(true);
+      expect(GAME_GOALS[id], `${id} 缺一句话目标文案`).toBeTruthy();
+    }
+  });
+
+  it('新增 3 款规则档只使用各自 levelConfig 支持的数值字段', () => {
+    const allowed: Record<string, string[]> = {
+      tank: ['enemyCount', 'enemySpeed', 'enemyFireRate', 'playerSpeed'],
+      claw: ['clawSpeed', 'targetGrabs', 'timeLimit'],
+      doudizhu: ['aiThinkTime', 'targetMultiplier'],
+    };
+    for (const rule of DAILY_RULES.filter((r) => allowed[r.gameId])) {
+      for (const variant of rule.variants) {
+        const bad = Object.keys(variant.config).filter((k) => !allowed[rule.gameId].includes(k));
+        expect(bad, `${rule.gameId} 规则档出现不支持的字段：${bad.join(', ')}`).toEqual([]);
+      }
+    }
+  });
 });

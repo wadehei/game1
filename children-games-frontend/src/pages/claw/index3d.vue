@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="claw3d-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -51,6 +51,7 @@
       :show="!started"
       icon="🧸"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -60,8 +61,10 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🧸' : '💪'"
-      :title="gameWon ? '全部抓到啦！' : '时间到了，再试一次！'"
+      :title="gameWon ? winTitle : '时间到了，再试一次！'"
       :info="gameWon ? `抓到 ${collected} 只礼物` : '看准再按，不着急'"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -89,11 +92,14 @@ import GameStartGate from '@/components/GameStartGate.vue';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import { useClawGame } from './useClawGame';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import { createClawMachine3D, type ClawMachine3D } from './claw3d';
 import { detectWebGL, startFpsGuard, type FpsGuard } from '@/composables/use3dGuard';
 import { setGameMode } from '@/utils/modePreference';
 
 const router = useRouter();
+const { isDaily, dailyGoal } = useDailyGoal('claw');
+const winTitle = isDaily ? '挑战完成！' : '全部抓到啦！';
 
 const containerRef = ref<HTMLElement | null>(null);
 const loading = ref(true);

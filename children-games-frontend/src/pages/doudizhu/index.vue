@@ -112,14 +112,26 @@
       <button class="start-btn" @click="startGame">开始游戏</button>
     </div>
 
+    <!-- 开场「准备-开始」门：与其他游戏页一致，点开始才发牌 -->
+    <GameStartGate
+      game="doudizhu"
+      :show="gateShown"
+      icon="🃏"
+      :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
+      @begin="beginPlay"
+    />
+
     <!-- 游戏结果弹窗 -->
     <ResultModal
       :show="showResult"
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '恭喜获胜！' : '再接再厉！'"
+      :title="gameWon ? winTitle : '再接再厉！'"
       :info="resultInfo"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -130,8 +142,11 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useDoudizhuGame } from './composables/useDoudizhuGame';
+import GameStartGate from '@/components/GameStartGate.vue';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
@@ -159,6 +174,7 @@ const {
   canPass,
   headerItems,
   audioSynth,
+  currentLevel,
   startGame,
   bid,
   selectCard,
@@ -173,6 +189,15 @@ const {
   resumeGame,
   quitGame,
 } = useDoudizhuGame();
+
+const { isDaily, dailyGoal } = useDailyGoal('doudizhu');
+const winTitle = isDaily ? '挑战完成！' : '恭喜获胜！';
+// 开场门只在首次进入时显示；点「开始」沿用既有 startGame()，之后不再弹出
+const gateShown = ref(true);
+const beginPlay = () => {
+  gateShown.value = false;
+  startGame();
+};
 </script>
 
 <style scoped>

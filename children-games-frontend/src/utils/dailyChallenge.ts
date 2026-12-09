@@ -137,6 +137,36 @@ export const DAILY_RULES: readonly DailyGameRule[] = [
       { title: '混合题，答对 12 题', config: { targetCorrect: 12 } },
     ],
   },
+  {
+    gameId: 'tank',
+    name: '坦克大战',
+    variants: [
+      {
+        title: '3 个敌人，慢速推进',
+        config: { enemyCount: 3, enemySpeed: 1.3, enemyFireRate: 0.25 },
+      },
+      { title: '5 个敌人，稳着打', config: { enemyCount: 5, enemySpeed: 1.6, enemyFireRate: 0.3 } },
+      { title: '快炮少敌', config: { enemyCount: 4, enemySpeed: 2.2, enemyFireRate: 0.45 } },
+    ],
+  },
+  {
+    gameId: 'claw',
+    name: '抓娃娃机',
+    variants: [
+      { title: '抓 5 只，爪子慢一点', config: { targetGrabs: 5, clawSpeed: 140, timeLimit: 90 } },
+      { title: '90 秒抓 6 只', config: { targetGrabs: 6, clawSpeed: 180, timeLimit: 90 } },
+      { title: '快爪冲刺 4 只', config: { targetGrabs: 4, clawSpeed: 240, timeLimit: 60 } },
+    ],
+  },
+  {
+    gameId: 'doudizhu',
+    name: '斗地主',
+    variants: [
+      { title: '慢思考，冲 3 倍', config: { aiThinkTime: 1800, targetMultiplier: 3 } },
+      { title: '稳扎稳打，2 倍达标', config: { aiThinkTime: 1200, targetMultiplier: 2 } },
+      { title: '快节奏，冲 4 倍', config: { aiThinkTime: 600, targetMultiplier: 4 } },
+    ],
+  },
 ];
 
 /** 本地日期键 `YYYY-MM-DD`（按设备本地时区，跨时区不做统一——家庭场景足够） */

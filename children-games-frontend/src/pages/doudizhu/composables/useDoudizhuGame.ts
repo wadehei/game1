@@ -11,6 +11,7 @@ import { getAudioSynth, AudioSynth } from '../audio/synth';
 import { useGameProgress } from '@/composables/useGameProgress';
 import { useGameLifecycle } from '@/composables/useGameLifecycle';
 import { getLevelOverride } from '@/api/game';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import { useBidding, type LevelConfig } from './useBidding';
 import { useCardPlay } from './useCardPlay';
 
@@ -244,6 +245,17 @@ export function useDoudizhuGame() {
         targetMultiplier: (override.targetMultiplier as number) ?? base.targetMultiplier,
       };
     }
+    // 每日挑战规则必须放在 override 整对象重建之后，否则会被丢掉；
+    // 只映射 number 字段（aiDifficulty 是字符串枚举、playerFirstBid 是 boolean，规则档不带它们）
+    const daily = getActiveDailyRule('doudizhu');
+    if (daily) {
+      const c = daily.config;
+      levelConfig.value = {
+        ...levelConfig.value,
+        ...(c.aiThinkTime !== undefined ? { aiThinkTime: c.aiThinkTime } : {}),
+        ...(c.targetMultiplier !== undefined ? { targetMultiplier: c.targetMultiplier } : {}),
+      };
+    }
   };
 
   // ─── 计算属性 ───
@@ -262,7 +274,8 @@ export function useDoudizhuGame() {
 
   onMounted(async () => {
     audioSynth.init();
-    currentLevel.value = await loadStartLevel();
+    const startLevel = await loadStartLevel();
+    currentLevel.value = getActiveDailyRule('doudizhu') ? 1 : startLevel;
     await loadLevelConfig(currentLevel.value);
     initGame();
   });

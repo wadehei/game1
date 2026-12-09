@@ -5,7 +5,7 @@
       :items="headerItems"
       :muted="sounds.isMuted.value"
       header-class="memory3d-header"
-      level-selectable
+      :level-selectable="!isDaily"
       @toggle-sound="sounds.toggleSound"
       @go-back="router.back()"
       @select-level="openLevelSelect"
@@ -63,9 +63,11 @@
       :won="gameWon"
       :stars="stars"
       :icon="gameWon ? '🎉' : '💪'"
-      :title="gameWon ? '恭喜通关！' : '时间到，再试一次！'"
+      :title="gameWon ? winTitle : '时间到，再试一次！'"
       :info="`用时: ${levelConfig.timeLimit - timeLeft}秒 · 步数: ${moves}步`"
       :near-miss="nearMissText"
+      :show-next="!isDaily"
+      :auto-next="!isDaily"
       @retry="restartGame"
       @next="nextLevel"
     />
@@ -99,7 +101,8 @@ import { setGameMode } from '@/utils/modePreference';
 import { useDailyGoal } from '@/composables/useDailyGoal';
 
 const router = useRouter();
-const { dailyGoal } = useDailyGoal('memory');
+const { isDaily, dailyGoal } = useDailyGoal('memory');
+const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 // 同一颗逻辑心脏：只换渲染层
 const {

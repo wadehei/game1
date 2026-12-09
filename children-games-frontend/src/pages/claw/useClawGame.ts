@@ -5,6 +5,7 @@ import { useGameProgress } from '@/composables/useGameProgress';
 import { useGameLifecycle } from '@/composables/useGameLifecycle';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { getLevelOverride } from '@/api/game';
+import { getActiveDailyRule } from '@/utils/dailyChallenge';
 import { playVoice } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 
@@ -244,6 +245,11 @@ export function useClawGame(getRailWidth: () => number) {
     if (assistLevel >= 1)
       levelConfig.value.clawSpeed = Math.round(levelConfig.value.clawSpeed * 0.8);
     if (assistLevel >= 2) levelConfig.value.targetGrabs -= 2;
+    // 每日挑战规则放链路末尾：claw 现状是 base→后台覆盖→自适应，不重排普通模式
+    const daily = getActiveDailyRule('claw');
+    if (daily) {
+      levelConfig.value = { ...levelConfig.value, ...daily.config } as Record<string, number>;
+    }
   };
 
   // ── 暂停（手动 + 护眼） ──
@@ -280,6 +286,8 @@ export function useClawGame(getRailWidth: () => number) {
   });
 
   const openLevelSelect = (): void => {
+    // 每日挑战固定在第 1 关，跳关会破坏「人人同一局」
+    if (getActiveDailyRule('claw')) return;
     if (!gameEnded) paused.value = true;
     showLevelSelect.value = true;
   };
@@ -299,7 +307,8 @@ export function useClawGame(getRailWidth: () => number) {
   onMounted(async () => {
     sounds.init();
     startLoop();
-    currentLevel.value = await loadStartLevel();
+    const startLevel = await loadStartLevel();
+    currentLevel.value = getActiveDailyRule('claw') ? 1 : startLevel;
     await applyLevelConfig(currentLevel.value);
     tryBegin();
   });
