@@ -108,7 +108,7 @@ import { useMoleGame } from './useMoleGame';
 import { setGameMode } from '@/utils/modePreference';
 import { ref, computed } from 'vue';
 import { nearMissGap } from '@/utils/nearMiss';
-import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import { floatText, shake } from '@/utils/fx';
 import { haptic } from '@/utils/haptics';
 import { soundManager } from '@/utils/sound';
@@ -153,9 +153,7 @@ const nearMissText = computed(() =>
 );
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
-const dailyRule = getActiveDailyRule('mole');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('mole');
 const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 const go2d = () => {

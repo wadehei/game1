@@ -89,6 +89,7 @@ import DailyChallengeCard from './components/DailyChallengeCard.vue';
 import BattleModeEntry from './components/BattleModeEntry.vue';
 import ModeTabs, { type HomeMode } from './components/ModeTabs.vue';
 import { storage } from '@/utils/storage';
+import { saveHallProgressSnapshot, readHallProgressSnapshot } from '@/utils/hallProgressSnapshot';
 import {
   beginDailyChallenge,
   dailyChallengeFor,
@@ -295,8 +296,13 @@ onMounted(async () => {
     getAllProgress(),
     getDailyTask(),
   ]);
-  if (progressResult.status === 'rejected') {
-    // 获取进度失败，保持默认空状态
+  if (progressResult.status === 'fulfilled') {
+    // 云端成功：刷新大厅快照（联网后永远以云端为准，旧快照不会覆盖新进度）
+    saveHallProgressSnapshot(progressResult.value);
+  } else {
+    // 弱网/离线：回填上次联网时的进度，避免大厅卡片全部显示 0 星 / 第 1 关
+    const snapshot = readHallProgressSnapshot();
+    if (snapshot) gameStore.setProgress(snapshot);
   }
   if (dailyResult.status === 'fulfilled') {
     dailyTask.value = normalizeDailyTask(dailyResult.value);

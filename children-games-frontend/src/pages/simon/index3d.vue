@@ -117,7 +117,7 @@ import EmojiText from '@/components/EmojiText.vue';
 import { useSimonGame, PADS } from './useSimonGame';
 import { setGameMode } from '@/utils/modePreference';
 
-import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 
 const router = useRouter();
 
@@ -153,9 +153,7 @@ const quitGame = () => {
 };
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
-const dailyRule = getActiveDailyRule('simon');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('simon');
 const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 const go2d = () => {

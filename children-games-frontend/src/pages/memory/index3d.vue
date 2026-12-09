@@ -53,6 +53,7 @@
       :show="!started"
       icon="🃏"
       :title="`第 ${currentLevel} 关`"
+      :goal="dailyGoal"
       @begin="beginPlay"
     />
 
@@ -95,8 +96,10 @@ import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
 import { computed } from 'vue';
 import { setGameMode } from '@/utils/modePreference';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 
 const router = useRouter();
+const { dailyGoal } = useDailyGoal('memory');
 
 // 同一颗逻辑心脏：只换渲染层
 const {

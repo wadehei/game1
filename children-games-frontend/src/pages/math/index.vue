@@ -147,7 +147,7 @@ import { haptic } from '@/utils/haptics';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
-import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import LevelSelectModal from '@/components/LevelSelectModal.vue';
 import PauseMenu from '@/components/PauseMenu.vue';
 import EmojiText from '@/components/EmojiText.vue';
@@ -156,9 +156,7 @@ const router = useRouter();
 const engine = useMathEngine();
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
-const dailyRule = getActiveDailyRule('math');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('math');
 const winTitle = isDaily ? '挑战完成！' : '小怪兽吃饱啦！';
 const pageRef = ref<HTMLElement | null>(null);
 

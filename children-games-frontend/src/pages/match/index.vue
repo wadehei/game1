@@ -118,6 +118,7 @@ import { getLevelOverride } from '@/api/game';
 import { speak, playVoice } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
@@ -467,9 +468,7 @@ const quitGame = () => {
 };
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
-const dailyRule = getActiveDailyRule('match');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('match');
 const winTitle = isDaily ? '挑战完成！' : '全部连对啦！';
 
 onMounted(async () => {

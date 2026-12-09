@@ -71,6 +71,7 @@ import { speak, playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import { createFrameThrottle } from '@/utils/frameThrottle';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
@@ -277,9 +278,7 @@ const quitGame = () => {
 };
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
-const dailyRule = getActiveDailyRule('fruit');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('fruit');
 const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 const spawnFruit = () => {

@@ -108,7 +108,7 @@ import EmojiText from '@/components/EmojiText.vue';
 import ComboBadge from '@/components/ComboBadge.vue';
 import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
-import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import { computed, onMounted, watch } from 'vue';
 import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreference';
 import { showToast } from '@/utils/toastBus';
@@ -151,9 +151,7 @@ const quitGame = () => {
 };
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖，见 useMemoryGame）
-const dailyRule = getActiveDailyRule('memory');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('memory');
 const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 // 差一点：时间用完时告诉孩子还剩几对没配上（比「时间到」更有方向）

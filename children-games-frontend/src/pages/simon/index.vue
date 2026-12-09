@@ -95,7 +95,7 @@ import { getGameMode, setGameMode, maybeShow3dHint } from '@/utils/modePreferenc
 import { showToast } from '@/utils/toastBus';
 import { haptic } from '@/utils/haptics';
 
-import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 
 const router = useRouter();
 
@@ -130,9 +130,7 @@ const quitGame = () => {
 };
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
-const dailyRule = getActiveDailyRule('simon');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('simon');
 const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 // 触感：按亮轻震，按错警告震（按错时引擎会把该键标为 wrongPad）

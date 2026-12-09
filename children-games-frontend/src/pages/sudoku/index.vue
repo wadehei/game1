@@ -97,6 +97,7 @@ import { getLevelOverride } from '@/api/game';
 import { playVoice, speak } from '@/utils/voice';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import { generatePuzzle, findConflicts, type SudokuPuzzle } from '@/utils/sudokuEngine';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
@@ -112,9 +113,7 @@ const sounds = useGameSounds();
 const { loadStartLevel, saveProgress: saveGameProgress, recordPlay } = useGameProgress('sudoku');
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
-const dailyRule = getActiveDailyRule('sudoku');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('sudoku');
 const winTitle = isDaily ? '挑战完成！' : '数独完成啦！';
 const assist = useAdaptiveAssist('sudoku');
 

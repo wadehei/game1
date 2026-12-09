@@ -93,6 +93,7 @@ import { speak, playVoice } from '@/utils/voice';
 import { useAdaptiveAssist } from '@/composables/useAdaptiveAssist';
 import { defaultLevelConfig } from '@/utils/levelDefaults';
 import { getActiveDailyRule } from '@/utils/dailyChallenge';
+import { useDailyGoal } from '@/composables/useDailyGoal';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
 import GameStartGate from '@/components/GameStartGate.vue';
@@ -135,9 +136,7 @@ let gameEnded = false;
 const levelOverride = ref<Record<string, number | boolean> | null>(null);
 
 // 每日挑战：进入页面瞬间读一次
-const dailyRule = getActiveDailyRule('puzzle');
-const isDaily = !!dailyRule;
-const dailyGoal = dailyRule ? `🎯 每日挑战：${dailyRule.title}` : '';
+const { isDaily, dailyGoal } = useDailyGoal('puzzle');
 const winTitle = isDaily ? '挑战完成！' : '恭喜通关！';
 
 const gridSize = computed(() => {
