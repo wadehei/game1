@@ -12,7 +12,22 @@ vi.mock('@/api/game', () => ({
   getGameProgress: vi.fn(),
   updateGameProgress: vi.fn(),
   recordPlay: vi.fn(),
+  // offlineProgressSync.ts 真实加载时会 import 这个命名导出
+  syncOfflineProgress: vi.fn(),
 }));
+
+// 索引读写（markPending/clearPending/readPending）保留真实实现，
+// 这样 game_progress_pending 真的落盘、可直接断言；只把 flushOfflineProgress
+// 换成 spy，避免接线测试产生真实网络副作用。
+vi.mock('@/utils/offlineProgressSync', async () => {
+  const actual = await vi.importActual<typeof import('@/utils/offlineProgressSync')>(
+    '@/utils/offlineProgressSync'
+  );
+  return {
+    ...actual,
+    flushOfflineProgress: vi.fn(() => Promise.resolve({ items: [] })),
+  };
+});
 
 vi.mock('@/utils/achievementBus', () => ({
   notifyAchievements: vi.fn(),
@@ -21,6 +36,7 @@ vi.mock('@/utils/achievementBus', () => ({
 import { useGameProgress } from '../../composables/useGameProgress';
 import { useGameStore } from '@/store/game';
 import { getGameProgress, updateGameProgress } from '@/api/game';
+import { markPending, readPending, flushOfflineProgress } from '@/utils/offlineProgressSync';
 import {
   __resetDailyCache,
   beginDailyChallenge,
@@ -325,6 +341,91 @@ describe('useGameProgress', () => {
         score: 1200,
         stars: 2,
       });
+    });
+  });
+
+  // ─── P2 批次 3 接线：saveProgress 成功/失败分支 ─────────────────────
+  describe('P2 批次 3 接线：离线登记与成功清除', () => {
+    beforeEach(() => {
+      __resetDailyCache();
+    });
+
+    it('离线失败：缓存附 ownerId，且 game_progress_pending 登记该 gameId', async () => {
+      localStorage.setItem('userInfo', JSON.stringify({ id: 42 }));
+      mockUpdateProgress.mockRejectedValue(new Error('Network error'));
+
+      const { saveProgress } = useGameProgress('puzzle');
+      await saveProgress({ level: 5, score: 1000, stars: 3 });
+
+      const cached = JSON.parse(localStorage.getItem('game_progress_puzzle')!);
+      expect(cached).toMatchObject({ level: 5, score: 1000, stars: 3, ownerId: 42 });
+      expect(readPending()).toEqual({ ownerId: 42, gameIds: ['puzzle'] });
+    });
+
+    it('离线失败保留既有整组快照时补 ownerId 并登记 pending（D2 不修 better 判断）', async () => {
+      localStorage.setItem('userInfo', JSON.stringify({ id: 42 }));
+      localStorage.setItem('game_progress_puzzle', JSON.stringify({ level: 8, score: 2000 }));
+      mockUpdateProgress.mockRejectedValue(new Error('Network error'));
+
+      const { saveProgress } = useGameProgress('puzzle');
+      await saveProgress({ level: 5, score: 1000, stars: 3 });
+
+      const cached = JSON.parse(localStorage.getItem('game_progress_puzzle')!);
+      expect(cached.level).toBe(8); // 既有 better 判断不变，仍保留整组快照
+      expect(cached.ownerId).toBe(42); // D3：旧格式缓存补上归属
+      expect(readPending()).toEqual({ ownerId: 42, gameIds: ['puzzle'] });
+    });
+
+    it('在线成功：删缓存 + 清 pending，pending 为空时不触发 flush', async () => {
+      localStorage.setItem('game_progress_puzzle', JSON.stringify({ level: 3, ownerId: 7 }));
+      markPending('puzzle');
+      mockUpdateProgress.mockResolvedValue({ newAchievements: [] } as any);
+
+      const { saveProgress } = useGameProgress('puzzle');
+      await saveProgress({ level: 5, score: 1000, stars: 3 });
+
+      expect(localStorage.getItem('game_progress_puzzle')).toBeNull();
+      expect(localStorage.getItem('game_progress_pending')).toBeNull();
+      expect(vi.mocked(flushOfflineProgress)).not.toHaveBeenCalled();
+    });
+
+    it('T2：成功结算后 pending 非空 → 触发一次 flushOfflineProgress()', async () => {
+      markPending('puzzle');
+      markPending('fruit');
+      localStorage.setItem('game_progress_fruit', JSON.stringify({ level: 4, ownerId: 7 }));
+      mockUpdateProgress.mockResolvedValue({ newAchievements: [] } as any);
+
+      const { saveProgress } = useGameProgress('puzzle');
+      await saveProgress({ level: 5, score: 1000, stars: 3 });
+
+      expect(vi.mocked(flushOfflineProgress)).toHaveBeenCalledTimes(1);
+      expect(readPending().gameIds).toEqual(['fruit']);
+    });
+
+    it('挑战局交叉红线：打卡后 game_progress_* 与 game_progress_pending 均为 null', async () => {
+      const today = dailyDateKey();
+      beginDailyChallenge(today, 'memory');
+
+      const { saveProgress } = useGameProgress('memory');
+      await saveProgress({ level: 1, score: 8, stars: 3 });
+
+      expect(localStorage.getItem('game_progress_memory')).toBeNull();
+      expect(localStorage.getItem('game_progress_pending')).toBeNull();
+      expect(mockUpdateProgress).not.toHaveBeenCalled();
+      expect(vi.mocked(flushOfflineProgress)).not.toHaveBeenCalled();
+    });
+
+    it('挑战局不污染已有待同步索引（early return 在两处接线之前）', async () => {
+      markPending('fruit');
+      const today = dailyDateKey();
+      beginDailyChallenge(today, 'memory');
+
+      const { saveProgress } = useGameProgress('memory');
+      await saveProgress({ level: 1, score: 8, stars: 3 });
+
+      expect(localStorage.getItem('game_progress_memory')).toBeNull();
+      expect(readPending().gameIds).toEqual(['fruit']);
+      expect(vi.mocked(flushOfflineProgress)).not.toHaveBeenCalled();
     });
   });
 });

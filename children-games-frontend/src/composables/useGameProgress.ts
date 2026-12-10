@@ -4,6 +4,13 @@ import { getGameProgress, updateGameProgress, recordPlay } from '@/api/game';
 import { notifyAchievements } from '@/utils/achievementBus';
 import { storage } from '@/utils/storage';
 import { getActiveDailyChallenge, endDailyChallenge, markDailyDone } from '@/utils/dailyChallenge';
+import {
+  markPending,
+  clearPending,
+  readPending,
+  flushOfflineProgress,
+  getCurrentOwnerId,
+} from '@/utils/offlineProgressSync';
 
 const localKey = (gameId: string) => `game_progress_${gameId}`;
 
@@ -89,6 +96,13 @@ export function useGameProgress(gameId: string) {
     try {
       const result = await updateGameProgress(gameId, data);
       storage.removeItem(localKey(gameId));
+      // 该游戏已在线结算成功，移出待同步索引
+      clearPending(gameId);
+      // T2：在线结算成功后顺带回传其它游戏的离线缓存；
+      // 与 main.ts 的 online 监听共用 offlineProgressSync 的 single-flight 锁
+      if (readPending().gameIds.length > 0) {
+        void flushOfflineProgress();
+      }
       // 新解锁的成就交给全局 toast 展示
       if (result?.newAchievements?.length) {
         notifyAchievements(result.newAchievements);
@@ -96,13 +110,21 @@ export function useGameProgress(gameId: string) {
     } catch {
       try {
         const prev = readLocalProgress(gameId);
+        // D2：better 判断保持原样（不比较 stars），仅登记已知限制
         const better =
           !prev ||
           data.level > prev.level ||
           (data.level === prev.level && (data.score || 0) > (prev.score || 0));
+        // D3：缓存对象附 ownerId，flush 前据此校验归属，避免切换账号跨号写脏
+        const ownerId = getCurrentOwnerId();
         if (better) {
-          storage.setItem(localKey(gameId), JSON.stringify(data));
+          storage.setItem(localKey(gameId), JSON.stringify({ ...data, ownerId }));
+        } else if (prev) {
+          // 保留既有整组快照，只补上归属信息（不逐字段 max 缝合）
+          storage.setItem(localKey(gameId), JSON.stringify({ ...prev, ownerId }));
         }
+        // 无论本次是否覆盖缓存，只要存在待回传快照就登记显式索引
+        markPending(gameId);
       } catch {
         // localStorage 不可用时放弃
       }

@@ -379,4 +379,62 @@ describe('offlineProgressSync（批次 2：前端基础设施，生产零行为�
       expect(localStorage.getItem('hall_progress_snapshot')).toBe(hallSnapshot);
     });
   });
+
+  // ─── 批次 3 接线后端到端证据 ──────────────────────────────────────
+  describe('端到端：离线缓存 → online flush → 一次 POST → 清缓存/索引 → store 增量更新', () => {
+    it('POST 恰好 1 次，缓存与索引清空，updateProgress 被调用而 setProgress 未调用', async () => {
+      const store = useGameStore();
+      const updateSpy = vi.spyOn(store, 'updateProgress');
+      const setSpy = vi.spyOn(store, 'setProgress');
+      const hallSnapshot = '[]';
+      localStorage.setItem('hall_progress_snapshot', hallSnapshot);
+
+      // 模拟离线失败：写整组缓存 + 显式待同步索引（与 useGameProgress.ts 接线一致）
+      seedCache('puzzle', { level: 6, score: 1200, stars: 2, ownerId: USER_A });
+      markPending('puzzle');
+      expect(readPending().gameIds).toEqual(['puzzle']);
+
+      // 模拟 online 事件触发的 flush（main.ts 监听调用的是同一个入口）
+      const result = await flushOfflineProgress();
+
+      expect(result.items).toEqual([{ gameId: 'puzzle', status: 'DONE' }]);
+      expect(mockedPost).toHaveBeenCalledTimes(1);
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/game/progress/puzzle/sync',
+        { level: 6, score: 1200, stars: 2 },
+        { timeout: 5000 }
+      );
+      expect(localStorage.getItem(cacheKey('puzzle'))).toBeNull();
+      expect(readIndexRaw()).toBeNull();
+      expect(updateSpy).toHaveBeenCalledWith(
+        'puzzle',
+        expect.objectContaining({ currentLevel: 6, highScore: 1200, stars: 2 })
+      );
+      expect(setSpy).not.toHaveBeenCalled();
+      expect(localStorage.getItem('hall_progress_snapshot')).toBe(hallSnapshot);
+    });
+
+    it('T2 成功结算与 online 事件几乎同时触发 → 每个 pending gameId 只产生 1 次 POST', async () => {
+      seedCache('puzzle', { level: 6, score: 1200, stars: 2, ownerId: USER_A });
+      seedIndex(USER_A, ['puzzle']);
+      const d = deferred<ReturnType<typeof respFor>>();
+      mockedPost.mockReturnValue(d.promise as any);
+
+      // 两个触发点（saveProgress 成功分支 T2 / window online）必须共用同一把
+      // single-flight 锁，否则同一缓存会被 POST 两次。
+      const fromSaveProgress = flushOfflineProgress();
+      const fromOnlineEvent = flushOfflineProgress();
+      expect(fromSaveProgress).toBe(fromOnlineEvent);
+
+      await vi.waitFor(() => expect(mockedPost).toHaveBeenCalledTimes(1));
+      d.resolve(respFor('puzzle'));
+      const [r1, r2] = await Promise.all([fromSaveProgress, fromOnlineEvent]);
+
+      expect(r1.items).toEqual([{ gameId: 'puzzle', status: 'DONE' }]);
+      expect(r2.items).toEqual([{ gameId: 'puzzle', status: 'DONE' }]);
+      expect(mockedPost).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(cacheKey('puzzle'))).toBeNull();
+      expect(readIndexRaw()).toBeNull();
+    });
+  });
 });
