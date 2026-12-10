@@ -19,6 +19,7 @@ import {
   getTotalDailyReward,
 } from '../services/dailyTaskService';
 import { parseLevelStars } from '../services/progressService';
+import { mergeOfflineProgress } from '../services/offlineProgressService';
 import {
   getCachedLeaderboard,
   cacheLeaderboard,
@@ -436,6 +437,92 @@ export const recordPlay = asyncHandler(async (req: AuthRequest, res: Response) =
     await progress.save();
   }
   success(res, { ok: true });
+});
+
+// ─── 离线进度回传（业务口径 B：独立端点，不改任何在线结算函数） ──────────
+
+/**
+ * 离线回传专用 strict schema。
+ *
+ * 只接受整组 {level, score, stars} 快照；额外字段（playCount / winCount /
+ * achievements / levelStars 等）一律拒绝，从入口保证服务端不可能被客户端
+ * 携带的计数/成就/结果字段污染。levelStars 是服务端结果字段，不是请求体。
+ */
+const syncOfflineProgressSchema = z
+  .object({
+    level: z.union([z.string(), z.number()]).refine(
+      (v) => {
+        const n = typeof v === 'string' ? parseInt(v, 10) : v;
+        return Number.isFinite(n) && n >= 1;
+      },
+      { message: 'level 需为正整数' }
+    ),
+    score: z.union([z.string(), z.number()]).optional().default(0),
+    stars: z.union([z.string(), z.number()]).optional().default(0),
+  })
+  .strict();
+
+/**
+ * POST /api/game/progress/:gameId/sync
+ *
+ * 合并一份离线整组快照，但**不计数**：
+ * - 不增 playCount / winCount（service 层 defaults 显式 0，且不做 +=1）
+ * - 不触发 recalcUserStats / processNewAchievements（不重算生涯统计与成就）
+ * - 不调用 countTodayPlayedGames / updateDailyTask（不计入每日任务完成数）
+ * - save({ silent: true }) 且首次创建置历史 updatedAt，避免污染
+ *   dailyTaskService 基于 GameProgress.updatedAt 的「今日游玩」统计
+ * - D1：仍调用一次 invalidateLeaderboardCache(gameId)（只删缓存，幂等）
+ * - 响应只返回 5 个进度字段，不含 totalStars / level / newAchievements
+ *
+ * 现有 updateGameProgress / upsertGameProgress / recalcUserStats /
+ * processNewAchievements / recordPlay 一行未改，对既有调用方零影响。
+ */
+export const syncOfflineProgress = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const paramsResult = gameIdParamSchema.safeParse(req.params);
+  if (!paramsResult.success) {
+    throw new BadRequestError(paramsResult.error.issues[0].message);
+  }
+  const { gameId } = paramsResult.data;
+
+  const bodyResult = syncOfflineProgressSchema.safeParse(req.body);
+  if (!bodyResult.success) {
+    throw new BadRequestError(
+      bodyResult.error.issues.map((e: { message: string }) => e.message).join(', ')
+    );
+  }
+  const { level, score, stars } = bodyResult.data;
+
+  const rule = GAME_RULES[gameId];
+  const userId = req.userId!;
+  const levelNum = typeof level === 'string' ? parseInt(level, 10) : level;
+  const scoreNum = Number(score) || 0;
+  const starsNum = Math.max(
+    0,
+    Math.min(typeof stars === 'string' ? parseInt(stars, 10) || 0 : stars, 3)
+  );
+
+  const progress = await withTransaction(
+    (t) =>
+      mergeOfflineProgress(
+        userId,
+        gameId,
+        { level: levelNum, score: scoreNum, stars: starsNum },
+        rule,
+        t
+      ),
+    'syncOfflineProgress'
+  );
+
+  // D1：离线回传同样使该游戏排行榜缓存失效（只删缓存，不计数/不发奖/不写 DB）
+  await invalidateLeaderboardCache(gameId);
+
+  success(res, {
+    gameId: progress.gameId,
+    currentLevel: progress.currentLevel,
+    highScore: progress.highScore,
+    stars: progress.stars,
+    levelStars: parseLevelStars(progress.levelStars),
+  });
 });
 
 // 获取今日任务进度

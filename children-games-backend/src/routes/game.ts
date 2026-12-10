@@ -3,6 +3,7 @@ import {
   getAllProgress,
   getGameProgress,
   updateGameProgress,
+  syncOfflineProgress,
   getDailyTask,
   getAchievements,
   getLeaderboard,
@@ -102,6 +103,9 @@ router.get('/progress/:gameId', authMiddleware, getGameProgress);
  *         description: 未认证
  */
 router.post('/progress/:gameId', authMiddleware, updateGameProgress);
+
+// 离线进度回传（口径 B：只合并 {level,score,stars}，不计数/不重算成就/不计每日任务）
+router.post('/progress/:gameId/sync', authMiddleware, syncOfflineProgress);
 
 /**
  * @swagger
