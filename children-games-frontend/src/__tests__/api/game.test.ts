@@ -19,6 +19,7 @@ vi.mock('../../utils/achievementBus', () => ({
 }));
 
 import { api } from '../../utils/request';
+import { useGameStore } from '../../store/game';
 import {
   getAllProgress,
   getGameProgress,
@@ -28,6 +29,7 @@ import {
   recordPlay,
   getLevelOverride,
   getAchievements,
+  syncOfflineProgress,
 } from '../../api/game';
 
 const mockedApi = vi.mocked(api);
@@ -289,6 +291,56 @@ describe('api/game', () => {
       expect(result).toHaveLength(2);
       expect(result[0].unlocked).toBe(true);
       expect(result[1].unlocked).toBe(false);
+    });
+  });
+
+  describe('syncOfflineProgress（离线回传，独立端点）', () => {
+    it('POST /game/progress/:gameId/sync，带 5s 短超时，返回 5 字段进度', async () => {
+      const resp = {
+        gameId: 'puzzle',
+        currentLevel: 6,
+        highScore: 1200,
+        stars: 2,
+        levelStars: { '6': 2 },
+      };
+      mockedApi.post.mockResolvedValue(resp);
+
+      const result = await syncOfflineProgress('puzzle', { level: 6, score: 1200, stars: 2 });
+
+      expect(mockedApi.post).toHaveBeenCalledWith(
+        '/game/progress/puzzle/sync',
+        { level: 6, score: 1200, stars: 2 },
+        { timeout: 5000 }
+      );
+      expect(result).toEqual(resp);
+    });
+
+    it('不复用 updateGameProgress：不写 gameStore、请求体不含 achievements/levelStars', async () => {
+      mockedApi.post.mockResolvedValue({
+        gameId: 'puzzle',
+        currentLevel: 6,
+        highScore: 1200,
+        stars: 2,
+      });
+
+      await syncOfflineProgress('puzzle', { level: 6, score: 1200, stars: 2 });
+
+      const body = mockedApi.post.mock.calls[0][1] as Record<string, unknown>;
+      expect(body.achievements).toBeUndefined();
+      expect(body.levelStars).toBeUndefined();
+      expect(useGameStore().progressList).toHaveLength(0);
+    });
+
+    it('整组快照部分字段缺省时原样透传，不做逐字段补 max', async () => {
+      mockedApi.post.mockResolvedValue({ gameId: 'memory' });
+
+      await syncOfflineProgress('memory', { level: 3 });
+
+      expect(mockedApi.post).toHaveBeenCalledWith(
+        '/game/progress/memory/sync',
+        { level: 3 },
+        { timeout: 5000 }
+      );
     });
   });
 });

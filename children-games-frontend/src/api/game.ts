@@ -139,3 +139,28 @@ export interface AchievementInfo extends AchievementMeta {
 export const getAchievements = async (): Promise<AchievementInfo[]> => {
   return api.get<AchievementInfo[]>('/game/achievements');
 };
+
+// ─── 离线进度回传（业务口径 B） ────────────────────────────────────
+
+/** 服务端 /sync 只返回 5 个进度字段：无 achievements/totalStars/level/newAchievements */
+export interface SyncedProgress {
+  gameId: string;
+  currentLevel: number;
+  highScore: number;
+  stars: number;
+  levelStars?: Record<string, number>;
+}
+
+/**
+ * 离线进度回传：只合并一份整组 {level, score, stars} 快照。
+ *
+ * 独立端点，刻意**不复用** updateGameProgress（后者会写 gameStore 且带
+ * 成就/生涯统计字段）。5s 短超时：弱网下别让 flush 长期占着 single-flight 锁，
+ * 只覆盖本请求，不改全局 10s。
+ * store 更新由 offlineProgressSync.ts 的 flush 统一用 updateProgress 增量处理。
+ */
+export const syncOfflineProgress = async (
+  gameId: string,
+  data: { level: number; score?: number; stars?: number }
+): Promise<SyncedProgress> =>
+  api.post<SyncedProgress>(`/game/progress/${gameId}/sync`, data, { timeout: 5000 });

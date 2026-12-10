@@ -113,7 +113,10 @@ export const api = {
   // 不传时行为与原来完全一致（只有 params 进入 axios 配置）
   get: <T = unknown>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig) =>
     instance.get(url, { params, ...config }) as Promise<T>,
-  post: <T = unknown>(url: string, data?: unknown) => instance.post(url, data) as Promise<T>,
+  // config 可选：离线回传 /sync 用 5s 短超时；不传时第三参为 undefined，
+  // 与原来 instance.post(url, data) 行为等价（现有全部调用方零改动）
+  post: <T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    instance.post(url, data, config) as Promise<T>,
   put: <T = unknown>(url: string, data?: unknown) => instance.put(url, data) as Promise<T>,
   delete: <T = unknown>(url: string, data?: unknown) =>
     instance.delete(url, { data }) as Promise<T>,

@@ -75,6 +75,38 @@ describe('request (api)', () => {
   });
 
   describe('api methods', () => {
+    // 回归守护：post 增加可选第 3 参后，现有全部调用方（不传 config）
+    // 必须仍等价于 instance.post(url, data)，第三参为 undefined。
+    it('api.post 不传第三参时 instance.post 第三参为 undefined（现有调用方行为等价）', () => {
+      const postSpy = vi
+        .spyOn(capturedInstance, 'post')
+        .mockReturnValue(Promise.resolve({}) as any);
+      try {
+        api.post('/game/progress/puzzle', { level: 3 });
+
+        expect(postSpy).toHaveBeenCalledWith('/game/progress/puzzle', { level: 3 }, undefined);
+      } finally {
+        postSpy.mockRestore();
+      }
+    });
+
+    it('api.post 第三参透传 config（离线回传 5s 短超时，不改全局 10s）', () => {
+      const postSpy = vi
+        .spyOn(capturedInstance, 'post')
+        .mockReturnValue(Promise.resolve({}) as any);
+      try {
+        api.post('/game/progress/puzzle/sync', { level: 3 }, { timeout: 5000 });
+
+        expect(postSpy).toHaveBeenCalledWith(
+          '/game/progress/puzzle/sync',
+          { level: 3 },
+          { timeout: 5000 }
+        );
+      } finally {
+        postSpy.mockRestore();
+      }
+    });
+
     it('should expose get, post, put, delete methods', () => {
       expect(api.get).toBeTypeOf('function');
       expect(api.post).toBeTypeOf('function');
