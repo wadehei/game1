@@ -211,4 +211,29 @@ describe('HomePage', () => {
     expect(useGameStore().getProgress('memory')?.currentLevel).toBe(9);
     expect(wrapper.find('.home-page').exists()).toBe(true);
   });
+
+  it('首页每日任务请求用 2.5s 短超时：弱网下不拖住首屏', async () => {
+    mount(HomePage);
+    await flushPromises();
+
+    expect(getDailyTask).toHaveBeenCalledTimes(1);
+    expect(getDailyTask).toHaveBeenCalledWith(2500);
+  });
+
+  it('每日任务 2.5s 超时（失败）不影响云端进度落库与页面渲染（allSettled 隔离）', async () => {
+    vi.mocked(getDailyTask).mockRejectedValueOnce(new Error('timeout of 2500ms exceeded'));
+    vi.mocked(getAllProgress).mockImplementationOnce(async () => {
+      const cloud = [
+        { gameId: 'memory', currentLevel: 9, highScore: 200, stars: 3, achievements: [] },
+      ];
+      useGameStore().setProgress(cloud);
+      return cloud;
+    });
+
+    const wrapper = mount(HomePage);
+    await flushPromises();
+
+    expect(useGameStore().getProgress('memory')?.currentLevel).toBe(9);
+    expect(wrapper.find('.home-page').exists()).toBe(true);
+  });
 });

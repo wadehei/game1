@@ -214,6 +214,37 @@ describe('api/game', () => {
       expect(result.completedGames).toBe(0);
       expect(result.playedGames).toBeUndefined();
     });
+
+    it('传 timeoutMs 时只给本请求 2.5s 短超时（首页弱网下不拖住首屏）', async () => {
+      mockedApi.get.mockResolvedValue({
+        completedGames: 1,
+        taskGoal: 3,
+        rewardStars: 5,
+        claimed: false,
+      });
+
+      const result = await getDailyTask(2500);
+
+      expect(mockedApi.get).toHaveBeenCalledWith('/game/daily-task', undefined, {
+        timeout: 2500,
+      });
+      expect(result.completedGames).toBe(1);
+    });
+
+    it('不传 timeoutMs 时调用形状与原来完全一致：只有 url 一个参数（走默认 10s）', async () => {
+      mockedApi.get.mockResolvedValue({
+        completedGames: 0,
+        taskGoal: 3,
+        rewardStars: 5,
+        claimed: false,
+      });
+
+      await getDailyTask();
+
+      expect(mockedApi.get).toHaveBeenCalledTimes(1);
+      expect(mockedApi.get.mock.calls[0]).toHaveLength(1);
+      expect(mockedApi.get.mock.calls[0][0]).toBe('/game/daily-task');
+    });
   });
 
   describe('recordPlay', () => {

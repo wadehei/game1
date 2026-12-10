@@ -96,8 +96,12 @@ export const getChipsLeaderboard = async (limit = 20): Promise<ChipsLeaderboardR
 };
 
 // 获取今日任务进度
-export const getDailyTask = async (): Promise<DailyTaskInfo> => {
-  return api.get<DailyTaskInfo>('/game/daily-task');
+// timeoutMs 可选：首页弱网下每日任务不应拖住首屏（2.5s 内没到就按默认任务显示）；
+// 其它调用方不传，保持默认 10s。与 api/user.ts 的 getUserInfo(timeoutMs?) 写法一致。
+export const getDailyTask = async (timeoutMs?: number): Promise<DailyTaskInfo> => {
+  return timeoutMs
+    ? api.get<DailyTaskInfo>('/game/daily-task', undefined, { timeout: timeoutMs })
+    : api.get<DailyTaskInfo>('/game/daily-task');
 };
 
 // 记一局游玩（失败结算时上报，胜局随保存进度自动计入）

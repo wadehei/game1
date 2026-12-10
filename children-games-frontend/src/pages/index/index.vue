@@ -299,7 +299,7 @@ onMounted(async () => {
   // 进度和每日任务互不依赖，并行请求减少等待时间
   const [progressResult, dailyResult] = await Promise.allSettled([
     getAllProgress(),
-    getDailyTask(),
+    getDailyTask(2500),
   ]);
   if (progressResult.status === 'fulfilled') {
     // 云端成功：刷新大厅快照（联网后永远以云端为准，旧快照不会覆盖新进度）
