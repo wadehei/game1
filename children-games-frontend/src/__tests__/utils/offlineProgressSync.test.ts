@@ -12,8 +12,16 @@ vi.mock('@/utils/request', () => ({
   },
 }));
 
+// 仅为 Major-1 端到端用例引入 useGameProgress 时消除埋点定时器副作用
+vi.mock('@/utils/track', () => ({
+  track: vi.fn(),
+  currentMode: vi.fn(() => '2d'),
+}));
+
 import { api } from '@/utils/request';
 import { useGameStore } from '@/store/game';
+import { useGameProgress } from '../../composables/useGameProgress';
+import { __resetDailyCache } from '../../utils/dailyChallenge';
 import {
   PENDING_INDEX_KEY,
   cacheKey,
@@ -435,6 +443,34 @@ describe('offlineProgressSync（批次 2：前端基础设施，生产零行为�
       expect(mockedPost).toHaveBeenCalledTimes(1);
       expect(localStorage.getItem(cacheKey('puzzle'))).toBeNull();
       expect(readIndexRaw()).toBeNull();
+    });
+
+    it('Major-1 回归：跨账号旧缓存经 saveProgress 结算后，flush 的 POST body 只含当前账号本次整组快照', async () => {
+      __resetDailyCache();
+      // 在线结算失败 → 走 useGameProgress 失败分支；/sync 回传成功 → 真实 flush 发出 POST
+      mockedPost.mockImplementation(async (url: unknown) => {
+        if (String(url).includes('/sync')) return respFor('puzzle');
+        throw new Error('offline');
+      });
+      // 旧账号 B 的整组快照；当前登录用户是 USER_A（beforeEach 已 login）
+      localStorage.setItem(
+        cacheKey('puzzle'),
+        JSON.stringify({ level: 8, score: 2000, stars: 3, ownerId: USER_B })
+      );
+
+      const { saveProgress } = useGameProgress('puzzle');
+      await saveProgress({ level: 5, score: 1000, stars: 1 });
+
+      const result = await flushOfflineProgress();
+
+      expect(result.items).toEqual([{ gameId: 'puzzle', status: 'DONE' }]);
+      const syncCalls = mockedPost.mock.calls.filter((c) => String(c[0]).includes('/sync'));
+      expect(syncCalls).toHaveLength(1);
+      expect(syncCalls[0][1]).toEqual({ level: 5, score: 1000, stars: 1 });
+      const body = syncCalls[0][1] as Record<string, number>;
+      expect(body.level).not.toBe(8);
+      expect(body.score).not.toBe(2000);
+      expect(body.stars).not.toBe(3);
     });
   });
 });

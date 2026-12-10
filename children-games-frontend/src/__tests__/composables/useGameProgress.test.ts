@@ -376,6 +376,28 @@ describe('useGameProgress', () => {
       expect(readPending()).toEqual({ ownerId: 42, gameIds: ['puzzle'] });
     });
 
+    // Major-1 回归：D3 归属校验不能被写入侧绕过
+    it('旧缓存属于别的账号时，离线失败结算不继承其整组快照', async () => {
+      // 真实 getCurrentOwnerId() 返回 42（当前账号 A）
+      localStorage.setItem('userInfo', JSON.stringify({ id: 42 }));
+      // 旧账号 B 的整组快照（logout 不清 game_progress_*）
+      localStorage.setItem(
+        'game_progress_puzzle',
+        JSON.stringify({ level: 8, score: 2000, stars: 3, ownerId: 8 })
+      );
+      mockUpdateProgress.mockRejectedValue(new Error('Network error'));
+
+      const { saveProgress } = useGameProgress('puzzle');
+      await saveProgress({ level: 5, score: 1000, stars: 1 });
+
+      const cached = JSON.parse(localStorage.getItem('game_progress_puzzle')!);
+      expect(cached).toEqual({ level: 5, score: 1000, stars: 1, ownerId: 42 });
+      expect(cached.level).not.toBe(8);
+      expect(cached.score).not.toBe(2000);
+      expect(cached.stars).not.toBe(3);
+      expect(readPending()).toEqual({ ownerId: 42, gameIds: ['puzzle'] });
+    });
+
     it('在线成功：删缓存 + 清 pending，pending 为空时不触发 flush', async () => {
       localStorage.setItem('game_progress_puzzle', JSON.stringify({ level: 3, ownerId: 7 }));
       markPending('puzzle');

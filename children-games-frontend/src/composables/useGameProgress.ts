@@ -18,6 +18,8 @@ interface LocalProgress {
   level: number;
   score?: number;
   stars?: number;
+  /** 缓存归属（D3）。旧格式缓存缺失该字段，读回统一为 null */
+  ownerId?: number | null;
 }
 
 /** 缓存来自用户可改的 localStorage，脏数据不能把关卡带飞 */
@@ -35,6 +37,13 @@ function readLocalProgress(gameId: string): LocalProgress | null {
       level: sanitizeLevel(parsed?.level),
       score: Number(parsed?.score) || 0,
       stars: Number(parsed?.stars) || 0,
+      // D3：必须保留归属信息，否则写入侧无法识别「这份缓存属于别的账号」。
+      // 缺失 / 非数字 / NaN / Infinity 等脏数据一律当 null，旧格式缓存继续
+      // 走「补当前归属」的既有行为（loadStartLevel 只读 .level，不受影响）。
+      ownerId:
+        typeof parsed?.ownerId === 'number' && Number.isFinite(parsed.ownerId)
+          ? parsed.ownerId
+          : null,
     };
   } catch {
     return null;
@@ -110,18 +119,34 @@ export function useGameProgress(gameId: string) {
     } catch {
       try {
         const prev = readLocalProgress(gameId);
-        // D2：better 判断保持原样（不比较 stars），仅登记已知限制
-        const better =
-          !prev ||
-          data.level > prev.level ||
-          (data.level === prev.level && (data.score || 0) > (prev.score || 0));
-        // D3：缓存对象附 ownerId，flush 前据此校验归属，避免切换账号跨号写脏
         const ownerId = getCurrentOwnerId();
-        if (better) {
+        const prevOwnerId = prev?.ownerId;
+        // Major-1：readLocalProgress 曾丢弃 ownerId，better=false 时会把别的账号
+        // 的整组快照打上当前账号 ownerId 写回，markPending 又重建索引，
+        // 使 offlineProgressSync 的索引级/缓存级两道归属校验同时被绕过。
+        // 必须在写入侧切断：跨账号时丢弃旧账号整组快照。
+        // ownerId === null（未登录）或旧格式缓存（prevOwnerId === null）
+        // 均不触发，保持既有 RETRY / 补归属语义不变。
+        const crossAccount =
+          typeof prevOwnerId === 'number' && ownerId !== null && prevOwnerId !== ownerId;
+
+        if (crossAccount) {
+          // 用本次离线成绩整组覆盖：禁止逐字段 max 缝合（业务口径 B / D6）；
+          // 也不走 ORPHAN 清缓存，否则当前这局离线成绩会丢。
           storage.setItem(localKey(gameId), JSON.stringify({ ...data, ownerId }));
-        } else if (prev) {
-          // 保留既有整组快照，只补上归属信息（不逐字段 max 缝合）
-          storage.setItem(localKey(gameId), JSON.stringify({ ...prev, ownerId }));
+        } else {
+          // D2：better 判断保持原样（不比较 stars），仅登记已知限制
+          const better =
+            !prev ||
+            data.level > prev.level ||
+            (data.level === prev.level && (data.score || 0) > (prev.score || 0));
+          // D3：缓存对象附 ownerId，flush 前据此校验归属
+          if (better) {
+            storage.setItem(localKey(gameId), JSON.stringify({ ...data, ownerId }));
+          } else if (prev) {
+            // 保留既有整组快照，只补上归属信息（不逐字段 max 缝合）
+            storage.setItem(localKey(gameId), JSON.stringify({ ...prev, ownerId }));
+          }
         }
         // 无论本次是否覆盖缓存，只要存在待回传快照就登记显式索引
         markPending(gameId);
