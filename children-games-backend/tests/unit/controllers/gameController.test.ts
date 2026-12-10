@@ -344,6 +344,115 @@ describe('gameController', () => {
       const call = (GameProgress.findOrCreate as Mock).mock.calls[0][0];
       expect(call.defaults.stars).toBeLessThanOrEqual(3);
     });
+
+    // ─── 基线锁定：P2 离线回传改造前的在线结算副作用 ──────────────────
+    // 这三条是「零影响」断言：后续新增的 /sync 端点不得改变在线结算的
+    // 计数、排行榜缓存失效、生涯统计重算行为。改造后若任一条失败即视为回归。
+    it('baseline: online settlement still increments playCount and winCount', async () => {
+      const fakeProgress = {
+        gameId: 'puzzle',
+        currentLevel: 2,
+        highScore: 100,
+        stars: 3,
+        levelStars: JSON.stringify({ 1: 3 }),
+        achievements: JSON.stringify([]),
+        playCount: 5,
+        winCount: 4,
+        save: vi.fn().mockResolvedValue(true),
+      };
+      (GameProgress.findOrCreate as Mock).mockResolvedValue([fakeProgress, false]);
+      (User.findByPk as Mock).mockResolvedValue({
+        id: 1,
+        totalStars: 0,
+        level: 1,
+        achievements: '[]',
+        save: vi.fn().mockResolvedValue(true),
+      });
+      (GameProgress.findAll as Mock).mockResolvedValue([fakeProgress]);
+
+      const req = mockReq({
+        params: { gameId: 'puzzle' },
+        body: { level: 3, score: 80, stars: 2 },
+        userId: 1,
+      });
+      const res = mockRes();
+      await updateGameProgress(req as any, res, mockNext);
+      await flushPromises();
+
+      expect(fakeProgress.playCount).toBe(6);
+      expect(fakeProgress.winCount).toBe(5);
+      expect(fakeProgress.save).toHaveBeenCalled();
+    });
+
+    it('baseline: online settlement still invalidates leaderboard cache', async () => {
+      const fakeProgress = {
+        gameId: 'puzzle',
+        currentLevel: 2,
+        highScore: 100,
+        stars: 3,
+        levelStars: JSON.stringify({ 1: 3 }),
+        achievements: JSON.stringify([]),
+        playCount: 5,
+        winCount: 4,
+        save: vi.fn().mockResolvedValue(true),
+      };
+      (GameProgress.findOrCreate as Mock).mockResolvedValue([fakeProgress, false]);
+      (User.findByPk as Mock).mockResolvedValue({
+        id: 1,
+        totalStars: 0,
+        level: 1,
+        achievements: '[]',
+        save: vi.fn().mockResolvedValue(true),
+      });
+      (GameProgress.findAll as Mock).mockResolvedValue([fakeProgress]);
+
+      const req = mockReq({
+        params: { gameId: 'puzzle' },
+        body: { level: 3, score: 80, stars: 2 },
+        userId: 1,
+      });
+      const res = mockRes();
+      await updateGameProgress(req as any, res, mockNext);
+      await flushPromises();
+
+      expect(invalidateLeaderboardCache).toHaveBeenCalledWith('puzzle');
+    });
+
+    it('baseline: online settlement still recalculates user stats via User.findByPk', async () => {
+      const fakeProgress = {
+        gameId: 'puzzle',
+        currentLevel: 2,
+        highScore: 100,
+        stars: 3,
+        levelStars: JSON.stringify({ 1: 3 }),
+        achievements: JSON.stringify([]),
+        playCount: 5,
+        winCount: 4,
+        save: vi.fn().mockResolvedValue(true),
+      };
+      const userSave = vi.fn().mockResolvedValue(true);
+      (GameProgress.findOrCreate as Mock).mockResolvedValue([fakeProgress, false]);
+      (User.findByPk as Mock).mockResolvedValue({
+        id: 1,
+        totalStars: 0,
+        level: 1,
+        achievements: '[]',
+        save: userSave,
+      });
+      (GameProgress.findAll as Mock).mockResolvedValue([fakeProgress]);
+
+      const req = mockReq({
+        params: { gameId: 'puzzle' },
+        body: { level: 3, score: 80, stars: 2 },
+        userId: 1,
+      });
+      const res = mockRes();
+      await updateGameProgress(req as any, res, mockNext);
+      await flushPromises();
+
+      expect(User.findByPk).toHaveBeenCalled();
+      expect(userSave).toHaveBeenCalled();
+    });
   });
 
   // ─── recordPlay ────────────────────────────────────────────────

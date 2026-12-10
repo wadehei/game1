@@ -283,4 +283,48 @@ describe('useGameProgress', () => {
       expect(isDailyDone(today)).toBe(false);
     });
   });
+
+  // ─── P2 离线回传改造前基线 ──────────────────────────────────────────
+  // 这三条为「零影响」前置占位：挑战局与开局读路径在任何批次都不应产生
+  // 离线缓存或待同步索引；失败分支写入的缓存必须是整组 {level,score,stars}。
+  describe('P2 离线回传改造前基线', () => {
+    beforeEach(() => {
+      __resetDailyCache();
+    });
+
+    it('挑战局不写 game_progress_* 缓存，也不写待同步索引', async () => {
+      const today = dailyDateKey();
+      beginDailyChallenge(today, 'memory');
+
+      const { saveProgress } = useGameProgress('memory');
+      await saveProgress({ level: 1, score: 8, stars: 3 });
+
+      expect(localStorage.getItem('game_progress_memory')).toBeNull();
+      expect(localStorage.getItem('game_progress_pending')).toBeNull();
+      expect(mockUpdateProgress).not.toHaveBeenCalled();
+    });
+
+    it('loadStartLevel 只读起始关卡，不产生任何缓存或待同步索引', async () => {
+      mockGetProgress.mockResolvedValue({ currentLevel: 4 } as any);
+
+      const { loadStartLevel } = useGameProgress('puzzle');
+      await loadStartLevel();
+
+      expect(localStorage.getItem('game_progress_puzzle')).toBeNull();
+      expect(localStorage.getItem('game_progress_pending')).toBeNull();
+    });
+
+    it('失败分支写入的离线缓存是整组 {level,score,stars}', async () => {
+      mockUpdateProgress.mockRejectedValue(new Error('Network error'));
+
+      const { saveProgress } = useGameProgress('puzzle');
+      await saveProgress({ level: 6, score: 1200, stars: 2 });
+
+      expect(JSON.parse(localStorage.getItem('game_progress_puzzle')!)).toMatchObject({
+        level: 6,
+        score: 1200,
+        stars: 2,
+      });
+    });
+  });
 });
