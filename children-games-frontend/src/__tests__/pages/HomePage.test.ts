@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import HomePage from '@/pages/index/index.vue';
-import { getDailyTask } from '@/api/game';
+import { getAllProgress, getDailyTask } from '@/api/game';
+import { useGameStore } from '@/store/game';
+import { HALL_PROGRESS_SNAPSHOT_KEY } from '@/utils/hallProgressSnapshot';
 
 // Mock dependencies
 vi.mock('vue-router', () => ({
@@ -174,5 +176,39 @@ describe('HomePage', () => {
     // 3D 徽章会拼在名字后（has3d 卡片），断言以名字开头即可
     expect(gameNames[0].text()).toContain('记忆翻牌');
     expect(gameNames[1].text()).toBe('接水果');
+  });
+
+  it('离线首屏立即用大厅快照回填进度，不等网络请求', () => {
+    localStorage.setItem(
+      HALL_PROGRESS_SNAPSHOT_KEY,
+      JSON.stringify([
+        { gameId: 'memory', currentLevel: 7, highScore: 120, stars: 3, achievements: [] },
+      ])
+    );
+    // 刻意不 await flushPromises：快照必须在 onMounted 的同步阶段就进 store
+    mount(HomePage);
+    expect(useGameStore().getProgress('memory')?.currentLevel).toBe(7);
+  });
+
+  it('联网成功后以云端进度为准，旧快照不覆盖新数据', async () => {
+    localStorage.setItem(
+      HALL_PROGRESS_SNAPSHOT_KEY,
+      JSON.stringify([
+        { gameId: 'memory', currentLevel: 7, highScore: 120, stars: 3, achievements: [] },
+      ])
+    );
+    // getAllProgress 真实实现会先把云端结果写进 store；mock 需补上这一步，
+    // 否则测不到「云端覆盖快照」这条约束
+    vi.mocked(getAllProgress).mockImplementationOnce(async () => {
+      const cloud = [
+        { gameId: 'memory', currentLevel: 9, highScore: 200, stars: 3, achievements: [] },
+      ];
+      useGameStore().setProgress(cloud);
+      return cloud;
+    });
+    const wrapper = mount(HomePage);
+    await flushPromises();
+    expect(useGameStore().getProgress('memory')?.currentLevel).toBe(9);
+    expect(wrapper.find('.home-page').exists()).toBe(true);
   });
 });

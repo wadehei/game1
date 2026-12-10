@@ -275,6 +275,11 @@ const pickPrefetchTargets = (): string[] => {
 onMounted(async () => {
   soundManager.init();
   volume.value = soundManager.getVolume();
+  // 首屏先用上次联网的大厅快照渲染进度，避免弱网/离线干等 10s+ 才显示卡片数据。
+  // 联网成功后 getAllProgress 会以云端为准覆盖；失败分支再读一次快照是幂等的，
+  // 旧快照永远不会覆盖新进度。
+  const cachedProgress = readHallProgressSnapshot();
+  if (cachedProgress) gameStore.setProgress(cachedProgress);
   // 从游戏返回时组件会重建，但跨零点常驻的情况也要刷新一次挑战状态
   refreshDailyChallenge();
   // 空闲时先把最可能被点的 3 个游戏页 chunk 拉下来（弱网/省流自动跳过）
