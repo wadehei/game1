@@ -78,6 +78,7 @@ import { soundManager } from '@/utils/sound';
 import { formatScore } from '@/utils/gameMeta';
 import { games } from '@/utils/gameCatalog';
 import { gameRouteName, prefetchOnIdle } from '@/utils/prefetch';
+import { flushOfflineProgress } from '@/utils/offlineProgressSync';
 import { getThemeChoice, setTheme, type ThemeChoice } from '@/utils/theme';
 import { haptic, isHapticsEnabled, setHapticsEnabled } from '@/utils/haptics';
 import LeaderboardModal from '@/components/LeaderboardModal.vue';
@@ -296,9 +297,18 @@ onMounted(async () => {
       return;
     }
   }
-  // 进度和每日任务互不依赖，并行请求减少等待时间
+  // 进度和每日任务互不依赖，并行请求减少等待时间。
+  // 进度这一路先等离线回传结束再拉取（P3-FIX-01）：回传与拉取并发时，若服务端先读后写、
+  // 且拉取响应晚到，下方 getAllProgress 的整表覆盖会把刚回传成功的新进度盖回旧值。
+  // flushOfflineProgress 内部 single-flight：与 main.ts 的启动回传共享同一次，
+  // 没有待回传成绩时只读两个本地键就返回。回传无论成败都继续拉取，不让进度受它影响。
+  // 每日任务这一路保持原样，不等待回传。
   const [progressResult, dailyResult] = await Promise.allSettled([
-    getAllProgress(),
+    flushOfflineProgress()
+      .catch(() => {
+        // 回传失败：缓存与索引都保留，留待下次 online / 冷启动重试，这里继续拉取进度
+      })
+      .then(() => getAllProgress()),
     getDailyTask(2500),
   ]);
   if (progressResult.status === 'fulfilled') {

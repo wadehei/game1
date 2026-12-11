@@ -3,8 +3,9 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import HomePage from '@/pages/index/index.vue';
 import { getAllProgress, getDailyTask } from '@/api/game';
+import { flushOfflineProgress } from '@/utils/offlineProgressSync';
 import { useGameStore } from '@/store/game';
-import { HALL_PROGRESS_SNAPSHOT_KEY } from '@/utils/hallProgressSnapshot';
+import { HALL_PROGRESS_SNAPSHOT_KEY, readHallProgressSnapshot } from '@/utils/hallProgressSnapshot';
 
 // Mock dependencies
 vi.mock('vue-router', () => ({
@@ -27,6 +28,11 @@ vi.mock('@/api/game', () => ({
     rewardStars: 10,
     claimed: false,
   }),
+}));
+
+// 首页在拉取进度前先等离线回传结束（P3-FIX-01）：默认无待回传成绩，立即空返回
+vi.mock('@/utils/offlineProgressSync', () => ({
+  flushOfflineProgress: vi.fn().mockResolvedValue({ items: [] }),
 }));
 
 vi.mock('@/utils/sound', () => ({
@@ -235,5 +241,118 @@ describe('HomePage', () => {
 
     expect(useGameStore().getProgress('memory')?.currentLevel).toBe(9);
     expect(wrapper.find('.home-page').exists()).toBe(true);
+  });
+
+  // ─── P3-FIX-01：首页拉取进度前先等离线回传结束 ───────────────────────
+
+  /** QA 复现数据：本地待回传第 6 关 / 1200 分 / 2 星，服务器第 2 关 / 300 分 / 1 星 */
+  const STALE_CLOUD = [
+    { gameId: 'puzzle', currentLevel: 2, highScore: 300, stars: 1, achievements: [] },
+  ];
+  const MERGED = {
+    gameId: 'puzzle',
+    currentLevel: 6,
+    highScore: 1200,
+    stars: 2,
+    levelStars: { '6': 2 },
+  };
+
+  it('竞态回归：拉取响应晚于回传到达时，不得把大厅与大厅快照覆盖回旧进度', async () => {
+    // 微型「服务端」：回传完成时写入第 6 关；GET 在被调用那一刻读取服务端（先读后写），
+    // 但响应要等回传完成之后才到达（响应晚到）——这正是 QA 复现的时序
+    let server: unknown[] = STALE_CLOUD;
+    let releaseFlush: (v: { items: [] }) => void = () => {};
+    let releaseGet: () => void = () => {};
+    const flushGate = new Promise<{ items: [] }>((resolve) => {
+      releaseFlush = resolve;
+    });
+    const getGate = new Promise<void>((resolve) => {
+      releaseGet = resolve;
+    });
+    // single-flight：启动回传与首页调用共享同一次
+    const flushRun = (async () => {
+      await flushGate;
+      server = [MERGED];
+      useGameStore().updateProgress('puzzle', MERGED);
+      return { items: [{ gameId: 'puzzle', status: 'DONE' as const }] };
+    })();
+    // 两次 Once：首页一次 + 模拟启动回传一次（single-flight 共享同一个 Promise）
+    vi.mocked(flushOfflineProgress).mockReturnValueOnce(flushRun).mockReturnValueOnce(flushRun);
+    vi.mocked(getAllProgress).mockImplementationOnce(async () => {
+      const readAtCallTime = server; // 服务端在被调用那一刻读取
+      await getGate; // 响应晚于回传到达
+      const cloud = readAtCallTime as typeof STALE_CLOUD;
+      useGameStore().setProgress(cloud);
+      return cloud;
+    });
+
+    mount(HomePage);
+    await flushPromises();
+
+    // 模拟 main.ts 的空闲回调触发启动回传（与首页共用同一次）
+    void flushOfflineProgress();
+    releaseFlush({ items: [] });
+    await flushPromises();
+    expect(useGameStore().getProgress('puzzle')?.currentLevel).toBe(6);
+
+    // 过期/晚到的拉取响应此刻到达
+    releaseGet();
+    await flushPromises();
+
+    expect(useGameStore().getProgress('puzzle')?.currentLevel).toBe(6);
+    expect(readHallProgressSnapshot()?.find((p) => p.gameId === 'puzzle')?.currentLevel).toBe(6);
+  });
+
+  it('回传 reject 时仍拉取进度并写入 store 与快照，页面不抛未处理异常', async () => {
+    vi.mocked(flushOfflineProgress).mockRejectedValueOnce(new Error('flush down'));
+    // getAllProgress 真实实现会把云端结果写进 store；mock 补上这一步
+    vi.mocked(getAllProgress).mockImplementationOnce(async () => {
+      useGameStore().setProgress(STALE_CLOUD);
+      return STALE_CLOUD;
+    });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+
+    try {
+      const wrapper = mount(HomePage);
+      await flushPromises();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(getAllProgress).toHaveBeenCalledTimes(1);
+      expect(useGameStore().getProgress('puzzle')?.currentLevel).toBe(2);
+      expect(readHallProgressSnapshot()?.[0].currentLevel).toBe(2);
+      expect(wrapper.find('.home-page').exists()).toBe(true);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('回传尚未完成时每日任务请求已经发出（每日任务不等待回传）', async () => {
+    vi.mocked(flushOfflineProgress).mockReturnValueOnce(new Promise(() => {})); // 永不完成
+    vi.mocked(getDailyTask).mockImplementationOnce(
+      () =>
+        new Promise(() => {
+          // 同样挂起，便于观察调用时序
+        })
+    );
+
+    mount(HomePage);
+    await flushPromises();
+
+    expect(getDailyTask).toHaveBeenCalledTimes(1);
+    expect(getDailyTask).toHaveBeenCalledWith(2500);
+    expect(flushOfflineProgress).toHaveBeenCalledTimes(1);
+    expect(getAllProgress).not.toHaveBeenCalled();
+  });
+
+  it('没有待回传成绩时，拉取进度在同一轮微任务内启动，不引入定时器延迟', async () => {
+    mount(HomePage);
+    // flushPromises 只冲微任务、不推进定时器：拉取必须在这一轮里就已发出
+    await flushPromises();
+
+    expect(flushOfflineProgress).toHaveBeenCalledTimes(1);
+    expect(getAllProgress).toHaveBeenCalledTimes(1);
   });
 });
