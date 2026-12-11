@@ -1,6 +1,8 @@
 <template>
   <div id="app">
     <RouteProgress />
+    <!-- 冷启动 / 刷新直达时的首帧占位（仅初始导航完成前显示） -->
+    <RouteShell />
     <router-view />
     <RestOverlay :show="restShow" :countdown="restCountdown" @skip="skipRest" />
     <AchievementToast />
@@ -13,6 +15,7 @@
 import { defineAsyncComponent } from 'vue';
 import { useRoute } from 'vue-router';
 import RouteProgress from '@/components/RouteProgress.vue';
+import RouteShell from '@/components/RouteShell.vue';
 // 非首屏组件异步加载：减小初始 bundle 体积
 const RestOverlay = defineAsyncComponent(() => import('@/components/RestOverlay.vue'));
 const AchievementToast = defineAsyncComponent(() => import('@/components/AchievementToast.vue'));
