@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router';
 import { storage } from '@/utils/storage';
 import { installRouteProgress } from './progress';
 import { installChunkErrorHandler } from './chunkError';
+import { installRoutePending } from './routePending';
 import { setPrefetchRouter } from '@/utils/prefetch';
 
 const routes = [
@@ -160,6 +161,8 @@ const router = createRouter({
 
 // 进度条钩子必须注册在鉴权守卫之前：静默重登的 await 也算在「等待」里
 installRouteProgress(router);
+// 冷启动直达时记录正在解析的目标，供首帧占位画面显示标题（见 components/RouteShell.vue）
+installRoutePending(router);
 // 弱网/发版后 chunk 拉不下来时给「再试一次」，而不是静默停在原页
 installChunkErrorHandler(router);
 // 预取工具需要 router 解析懒加载 chunk（见 utils/prefetch.ts）
