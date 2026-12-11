@@ -6,13 +6,14 @@ import type { FlushResult } from './offlineProgressSync';
  * 只上报聚合计数（各状态条数 + 触发来源），绝不携带 gameId、关卡、分数、
  * 星级或任何用户标识；total 为 0（无事可做）时不上报，避免噪声。
  *
- * 触发来源：
- * - startup：冷启动时 main.ts 的 T3 补回传
+ * 触发来源（由 offlineFlushScheduler 统一判定，一次运行只有一个发起者上报）：
+ * - startup：冷启动时 main.ts 的 T3 补回传（空闲回调）
  * - online：网络恢复（window 'online' 事件）
+ * - home：首页拉取进度前的回传
  * T2（saveProgress 成功后的即时回传）刻意不接入本遥测。
  */
 
-export type OfflineFlushTrigger = 'startup' | 'online';
+export type OfflineFlushTrigger = 'startup' | 'online' | 'home';
 
 export interface OfflineFlushCounts {
   trigger: OfflineFlushTrigger;

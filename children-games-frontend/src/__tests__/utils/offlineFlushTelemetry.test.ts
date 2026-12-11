@@ -115,10 +115,12 @@ describe('offlineFlushTelemetry（只上报聚合计数，不逐 gameId 上报�
     expect(serialized).not.toContain('puzzle');
   });
 
-  it('trigger 只接受 startup / online', () => {
+  it('trigger 只接受 startup / online / home，且原样透传', () => {
     const startup: OfflineFlushTrigger = 'startup';
     const online: OfflineFlushTrigger = 'online';
+    const home: OfflineFlushTrigger = 'home';
     expect(buildOfflineFlushCounts(resultOf('DONE'), startup).trigger).toBe('startup');
     expect(buildOfflineFlushCounts(resultOf('DONE'), online).trigger).toBe('online');
+    expect(buildOfflineFlushCounts(resultOf('DONE'), home).trigger).toBe('home');
   });
 });

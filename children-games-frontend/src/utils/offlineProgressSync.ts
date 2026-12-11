@@ -233,6 +233,11 @@ async function runFlush(): Promise<FlushResult> {
 /** single-flight：online 事件连发 / 多处触发时共享同一次 flush */
 let inFlight: Promise<FlushResult> | null = null;
 
+/** 只读探针：供调度器判断本次触发是「发起者」还是「加入者」（P4 上报口径） */
+export function isOfflineFlushInFlight(): boolean {
+  return inFlight !== null;
+}
+
 export function flushOfflineProgress(): Promise<FlushResult> {
   if (inFlight) return inFlight;
   const run = runFlush().finally(() => {

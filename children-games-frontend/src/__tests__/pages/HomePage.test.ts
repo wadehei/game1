@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import HomePage from '@/pages/index/index.vue';
 import { getAllProgress, getDailyTask } from '@/api/game';
 import { flushOfflineProgress } from '@/utils/offlineProgressSync';
+import { reportOfflineFlush } from '@/utils/offlineFlushTelemetry';
 import { useGameStore } from '@/store/game';
 import { HALL_PROGRESS_SNAPSHOT_KEY, readHallProgressSnapshot } from '@/utils/hallProgressSnapshot';
 
@@ -30,10 +31,13 @@ vi.mock('@/api/game', () => ({
   }),
 }));
 
-// 首页在拉取进度前先等离线回传结束（P3-FIX-01）：默认无待回传成绩，立即空返回
+// 保留在底层 mock：竞态回归要验证「回传结束后再拉取」的真实时序，
+// 若直接 mock progressAfterFlush 会把这段时序连同被测逻辑一起替换掉。
 vi.mock('@/utils/offlineProgressSync', () => ({
-  flushOfflineProgress: vi.fn().mockResolvedValue({ items: [] }),
+  flushOfflineProgress: vi.fn(() => Promise.resolve({ items: [] })),
+  isOfflineFlushInFlight: vi.fn(() => false),
 }));
+vi.mock('@/utils/offlineFlushTelemetry', () => ({ reportOfflineFlush: vi.fn() }));
 
 vi.mock('@/utils/sound', () => ({
   soundManager: {
@@ -301,6 +305,12 @@ describe('HomePage', () => {
 
     expect(useGameStore().getProgress('puzzle')?.currentLevel).toBe(6);
     expect(readHallProgressSnapshot()?.find((p) => p.gameId === 'puzzle')?.currentLevel).toBe(6);
+    // 首页是发起者：只上报一条，trigger=home（后续加入的启动侧不再上报）
+    expect(reportOfflineFlush).toHaveBeenCalledTimes(1);
+    expect(reportOfflineFlush).toHaveBeenCalledWith(
+      { items: [{ gameId: 'puzzle', status: 'DONE' }] },
+      'home'
+    );
   });
 
   it('回传 reject 时仍拉取进度并写入 store 与快照，页面不抛未处理异常', async () => {
