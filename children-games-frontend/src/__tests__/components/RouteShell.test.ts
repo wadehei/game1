@@ -7,7 +7,7 @@ import type { RouteComponent, Router } from 'vue-router';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import RouteShell from '@/components/RouteShell.vue';
-import { installRoutePending } from '@/router/routePending';
+import { installRoutePending, pendingTarget } from '@/router/routePending';
 
 /**
  * 首帧占位画面：冷启动 / 刷新直达时，页面组件还在加载，router-view 是空的。
@@ -69,7 +69,7 @@ afterEach(async () => {
  * 在 initialPath 上冷启动应用；除首页外，各路径的页面组件都由测试手动放行
  * （/match3-3d 与 /profiles 共用同一个挂起的组件）
  */
-const launch = async (initialPath: string): Promise<Harness> => {
+const launch = async (initialPath: string, authGate?: Promise<void>): Promise<Harness> => {
   const memory = deferred<RouteComponent>();
   const tank = deferred<RouteComponent>();
   const other = deferred<RouteComponent>();
@@ -89,6 +89,13 @@ const launch = async (initialPath: string): Promise<Harness> => {
     ],
   });
   installRoutePending(router);
+  // 与真实 router/index.ts 一致：鉴权守卫挂在占位记录钩子之后
+  if (authGate) {
+    router.beforeEach(async () => {
+      await authGate;
+      return true;
+    });
+  }
 
   const wrapper = mount(Host, { attachTo: document.body, global: { plugins: [router] } });
   mounted.push({ wrapper, router });
@@ -150,6 +157,31 @@ describe('RouteShell 首帧占位画面', () => {
     memory.resolve(pageStub('memory'));
     await flushPromises();
 
+    expect(shellOf(wrapper).exists()).toBe(false);
+    expect(wrapper.find('.memory-stub').exists()).toBe(true);
+  });
+
+  it('自动登录等待期间占位画面保持可见且显示目标游戏名，放行后才消失', async () => {
+    const auth = deferred<void>();
+    const { wrapper, memory } = await launch('/memory', auth.promise);
+
+    // 守卫还挂着：目标已记录，页面组件与导航都没完成
+    await flushPromises();
+    expect(pendingTarget.value?.path).toBe('/memory');
+    expect(shellOf(wrapper).exists()).toBe(true);
+    expect(shellOf(wrapper).attributes('role')).toBe('status');
+    expect(shellOf(wrapper).find('.route-shell__title').text()).toBe('记忆翻牌');
+    expect(shellOf(wrapper).find('.route-shell__slot').exists()).toBe(true);
+    expect(wrapper.find('.memory-stub').exists()).toBe(false);
+
+    // 放行自动登录，但页面组件仍未解析完：占位不能提前消失
+    auth.resolve();
+    await flushPromises();
+    expect(shellOf(wrapper).exists()).toBe(true);
+    expect(shellOf(wrapper).find('.route-shell__title').text()).toBe('记忆翻牌');
+
+    memory.resolve(pageStub('memory'));
+    await flushPromises();
     expect(shellOf(wrapper).exists()).toBe(false);
     expect(wrapper.find('.memory-stub').exists()).toBe(true);
   });

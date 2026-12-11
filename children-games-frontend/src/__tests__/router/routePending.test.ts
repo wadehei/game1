@@ -80,17 +80,6 @@ describe('路由首帧占位状态', () => {
     expect(pendingTarget.value).toBeNull();
   });
 
-  it('等待自动登录期间目标保持记录（beforeEach 之后不自行清除）', async () => {
-    const { installRoutePending, pendingTarget } = await load();
-    const { hooks, router } = createFakeRouter();
-    installRoutePending(router);
-
-    hooks.beforeEach?.(route('/battle/room/42'));
-    await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(pendingTarget.value?.path).toBe('/battle/room/42');
-  });
-
   it('记录完整地址（含查询串）', async () => {
     const { installRoutePending, pendingTarget } = await load();
     const { hooks, router } = createFakeRouter();

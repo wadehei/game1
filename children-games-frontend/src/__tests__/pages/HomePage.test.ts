@@ -245,6 +245,13 @@ describe('HomePage', () => {
 
     expect(useGameStore().getProgress('memory')?.currentLevel).toBe(9);
     expect(wrapper.find('.home-page').exists()).toBe(true);
+    // 每日任务超时后卡片必须保持默认数据：0/3、奖励 +10、未完成（不是坏值/上次的值）
+    const card = wrapper.find('.daily-task');
+    expect(card.exists()).toBe(true);
+    expect(card.find('.task-progress').text()).toBe('0/3');
+    expect(card.find('.reward-num').text()).toContain('+10');
+    expect(card.text()).toContain('今天完成 3 个不同的游戏');
+    expect(card.classes()).not.toContain('done');
   });
 
   // ─── P3-FIX-01：首页拉取进度前先等离线回传结束 ───────────────────────

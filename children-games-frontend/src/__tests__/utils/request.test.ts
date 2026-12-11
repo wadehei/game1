@@ -202,6 +202,99 @@ describe('request (api)', () => {
       });
     });
 
+    it('两个请求并发 401：只续期一次，两路都带新 token 重试一次，不登出不跳转', async () => {
+      localStorage.setItem('token', 'old-token');
+      localStorage.setItem('refresh_token', 'refresh-token');
+      localStorage.setItem('userInfo', '{"name":"test"}');
+      const hashBefore = location.hash;
+
+      const refreshSpy = vi.spyOn(axios, 'post').mockResolvedValue({
+        data: { code: 200, data: { accessToken: 'new-token', refreshToken: 'refresh-token-2' } },
+      });
+      const retrySpy = vi
+        .spyOn(capturedInstance, 'request')
+        .mockImplementation(async (...args: unknown[]) => ({
+          data: { code: 200, data: { retried: true } },
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config: args[0],
+        }));
+
+      try {
+        const resErrFn = capturedInstance.__testGetResErrInterceptor();
+        const unauthorized = (url: string) => ({
+          response: { status: 401 },
+          config: { url, headers: { Authorization: 'Bearer old-token' } },
+        });
+
+        // 两路同时进入拦截器：第二路必须共享 first 的 refreshing Promise
+        await Promise.all([
+          resErrFn(unauthorized('/game/progress')),
+          resErrFn(unauthorized('/game/daily-task')),
+        ]);
+
+        // 能区分「只续期一次」与「续期两次」两种实现
+        expect(refreshSpy).toHaveBeenCalledTimes(1);
+        expect(refreshSpy).toHaveBeenCalledWith(
+          expect.stringContaining('/user/refresh'),
+          { refreshToken: 'refresh-token' },
+          { timeout: 10000 }
+        );
+        // 两路各自重试一次，且都换上了新 token
+        expect(retrySpy).toHaveBeenCalledTimes(2);
+        const retriedConfigs = retrySpy.mock.calls.map(
+          (call) => call[0] as { url: string; headers: { Authorization: string } }
+        );
+        expect(retriedConfigs.map((config) => config.url)).toEqual([
+          '/game/progress',
+          '/game/daily-task',
+        ]);
+        expect(retriedConfigs.map((config) => config.headers.Authorization)).toEqual([
+          'Bearer new-token',
+          'Bearer new-token',
+        ]);
+        // 没有走 401 清理分支：凭证与用户资料保留、地址栏不跳转
+        expect(localStorage.getItem('token')).toBe('new-token');
+        expect(localStorage.getItem('refresh_token')).toBe('refresh-token-2');
+        expect(localStorage.getItem('userInfo')).toBe('{"name":"test"}');
+        expect(location.hash).toBe(hashBefore);
+      } finally {
+        refreshSpy.mockRestore();
+        retrySpy.mockRestore();
+      }
+    });
+
+    it('并发 401 且续期失败：refresh 只请求一次，两路都清理凭证', async () => {
+      localStorage.setItem('token', 'old-token');
+      localStorage.setItem('refresh_token', 'refresh-token');
+      localStorage.setItem('userInfo', '{"name":"test"}');
+      const hashBefore = location.hash;
+      const refreshSpy = vi.spyOn(axios, 'post').mockRejectedValue(new Error('refresh failed'));
+
+      try {
+        const resErrFn = capturedInstance.__testGetResErrInterceptor();
+        const unauthorized = (url: string) => ({
+          response: { status: 401 },
+          config: { url, headers: { Authorization: 'Bearer old-token' } },
+        });
+        const settled = await Promise.allSettled([
+          resErrFn(unauthorized('/game/progress')),
+          resErrFn(unauthorized('/game/daily-task')),
+        ]);
+
+        // single-flight 同样覆盖失败路径：不能因为两路 401 就发两次续期
+        expect(refreshSpy).toHaveBeenCalledTimes(1);
+        expect(settled.map((s) => s.status)).toEqual(['rejected', 'rejected']);
+        expect(localStorage.getItem('token')).toBeNull();
+        expect(localStorage.getItem('refresh_token')).toBeNull();
+        expect(localStorage.getItem('userInfo')).toBeNull();
+      } finally {
+        refreshSpy.mockRestore();
+        location.hash = hashBefore;
+      }
+    });
+
     it('should not clear token on non-401 error', async () => {
       localStorage.setItem('token', 'valid-token');
       const resErrFn = capturedInstance.__testGetResErrInterceptor();
