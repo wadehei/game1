@@ -94,7 +94,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { getGameMode, setGameMode } from '@/utils/modePreference';
 import { detectWebGL, startFpsGuard, type FpsGuard } from '@/composables/use3dGuard';
 import { createGomokuBoard3D, type GomokuBoard3D } from './gomoku3d';
@@ -138,13 +138,17 @@ const toggleMode = (): void => {
 
 const mount3d = async () => {
   if (mode.value !== '3d' || board3d || !container3d.value) return;
+  // 等这一轮界面更新彻底结束再量尺寸：3D 容器靠 v-show 显示，mode 刚变化时它还是 display:none，
+  // 量到的宽高是 0，画布会建成 0×0——切到 3D 后一片空白
+  await nextTick();
+  if (mode.value !== '3d' || board3d || !container3d.value) return;
   if (!detectWebGL()) {
     mode.value = '2d';
     setGameMode('gomoku', '2d');
     return;
   }
   try {
-    board3d = await createGomokuBoard3D({
+    const created = await createGomokuBoard3D({
       container: container3d.value,
       getState: () => ({
         board: props.state.board,
@@ -155,6 +159,12 @@ const mount3d = async () => {
       canPlay,
       onTapCell: (x, y) => emit('action', { t: 'move', x, y }),
     });
+    // 等待期间用户又切回了 2D：这次挂载作废，别留下一个看不见还在渲染的棋盘
+    if (mode.value !== '3d') {
+      created.dispose();
+      return;
+    }
+    board3d = created;
     board3d.startRenderLoop();
     fpsGuard = startFpsGuard({
       onFallback: () => {

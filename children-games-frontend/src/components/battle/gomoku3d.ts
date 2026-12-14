@@ -59,6 +59,7 @@ export class GomokuBoard3D {
   private dragging = false;
   private dragMoved = false;
   private lastPointer = { x: 0, y: 0 };
+  private resizeObserver: ResizeObserver | null = null;
 
   private readonly THREE: THREE;
 
@@ -97,6 +98,12 @@ export class GomokuBoard3D {
 
     this.boundHandleResize = this.handleResize.bind(this);
     window.addEventListener('resize', this.boundHandleResize);
+    // 画布跟着容器走：容器从隐藏变成显示、或布局变化（不伴随窗口 resize）时重新量尺寸。
+    // 只靠构造时量一次的话，容器当时还没显示就会建成 0×0 的画布，之后再也没机会改
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(this.boundHandleResize);
+      this.resizeObserver.observe(this.container);
+    }
     this.boundPointerDown = this.handlePointerDown.bind(this);
     this.boundPointerMove = this.handlePointerMove.bind(this);
     const el = this.renderer.domElement;
@@ -397,6 +404,8 @@ export class GomokuBoard3D {
 
   dispose(): void {
     this.stopRenderLoop();
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     window.removeEventListener('resize', this.boundHandleResize);
     const el = this.renderer.domElement;
     el.removeEventListener('pointerdown', this.boundPointerDown);
