@@ -9,16 +9,14 @@
 //   FRAMES=3 STEP=700            开局后再连拍 N 张
 //   WHACK=.critter.up SNAP=110   等到该选择器出现就点一下，SNAP ms 后抓拍反馈动效
 //   SNAPWHEN=.key3d.lit          等到该选择器出现就立刻截图（抓点亮/消除这类转瞬状态），SNAPWAIT=超时 ms
+//                                SNAPSETTLE=260 表示出现后再等这么多 ms 才拍（抓过渡走完后的稳定态）
 //   MOCK=1                       所有 /api/ 请求用替身（对生产走查必带：生产关闭了 testLogin）
+//   GPU=1                        用真实 GPU 渲染路径截图。验收阴影、发光、3D 效果时必须带：
+//                                默认的无头壳是软件光栅化，会造出真机上不存在的假瑕疵（见 lib/browser.mjs）
 // 注意：默认输出目录在 test-results/ 下，每次跑 playwright e2e 会被清空，要留存请换目录。
-import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const here = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(join(here, '..', '..', '..', 'package.json'));
-const { chromium } = require('@playwright/test');
+import { join } from 'node:path';
+import { launchBrowser, mockApiRoute } from '../lib/browser.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:8080';
 const API = process.env.API || 'http://localhost:3002';
@@ -63,31 +61,7 @@ if (!MOCK) {
   }
 }
 
-const json = (data) => ({
-  status: 200,
-  contentType: 'application/json',
-  body: JSON.stringify(data),
-});
-const mockRoute = async (route) => {
-  const url = new URL(route.request().url());
-  const p = url.pathname;
-  if (p === '/api/user/info') return route.fulfill(json({ code: 200, data: userInfo }));
-  if (p === '/api/game/progress') return route.fulfill(json({ code: 200, data: [] }));
-  if (p.startsWith('/api/level/'))
-    return route.fulfill(json({ code: 200, data: { override: null } }));
-  if (p === '/api/voice') return route.fulfill(json({ code: 200, data: [] }));
-  if (p === '/api/user/daily-task')
-    return route.fulfill(
-      json({
-        code: 200,
-        data: { completedGames: 0, playedGames: [], taskGoal: 3, rewardStars: 10, claimed: false },
-      })
-    );
-  if (p === '/api/track') return route.fulfill(json({ code: 200 }));
-  return route.fulfill(json({ code: 200, data: {} }));
-};
-
-const browser = await chromium.launch({ headless: true });
+const browser = await launchBrowser();
 let failed = 0;
 for (const route of paths) {
   const ctx = await browser.newContext({
@@ -97,7 +71,7 @@ for (const route of paths) {
     isMobile: WIDTH < 700,
   });
   // 精确匹配「站点根下的 /api/」——通配 **/api/** 会拦下 vite 的 /src/api/*.ts 源码模块导致白屏
-  if (MOCK) await ctx.route(/^https?:\/\/[^/]+\/api\//, mockRoute);
+  if (MOCK) await ctx.route(/^https?:\/\/[^/]+\/api\//, mockApiRoute(userInfo));
   await ctx.addInitScript(
     ({ tok, info, uid }) => {
       localStorage.setItem('token', tok);
@@ -143,6 +117,7 @@ for (const route of paths) {
           .locator(process.env.SNAPWHEN)
           .first()
           .waitFor({ state: 'attached', timeout: Number(process.env.SNAPWAIT || 15000) });
+        if (process.env.SNAPSETTLE) await page.waitForTimeout(Number(process.env.SNAPSETTLE));
         await shot('5-snap');
       }
     } catch (e) {
