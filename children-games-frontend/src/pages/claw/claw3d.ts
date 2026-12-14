@@ -234,12 +234,13 @@ export class ClawMachine3D {
     glass.position.set(0, glassH / 2, CAB_D / 2);
     this.scene.add(glass);
 
-    // 出货口（前下方开洞暗示：一个深色凹槽）
+    // 出货口：嵌在池底下方的柜座正面，做成矮扁的深色开口。
+    // 不能立在前玻璃上——奖品铺满整个宽度，立起来的方块会把左边的奖品整个挡住
     const chute = new THREE.Mesh(
-      new THREE.BoxGeometry(3.0, 1.5, 0.5),
+      new THREE.BoxGeometry(3.0, 0.38, 0.12),
       new THREE.MeshStandardMaterial({ color: 0x5c4756, roughness: 0.8 })
     );
-    chute.position.set(-2.4, 0.85, CAB_D / 2 + 0.05);
+    chute.position.set(-2.4, -0.26, CAB_D / 2 + 0.02);
     this.scene.add(chute);
 
     // 导轨横梁（爪子吊臂轨道）

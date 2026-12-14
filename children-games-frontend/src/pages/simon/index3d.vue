@@ -56,6 +56,7 @@
               :class="[pad.color, { lit: litPad === pad.id, wrong: wrongPad === pad.id }]"
               @pointerdown.stop.prevent="tapPad(pad.id)"
             >
+              <span class="icon-shadow" aria-hidden="true"></span>
               <EmojiText class="key-icon" :text="pad.emoji" />
             </div>
           </div>
@@ -463,9 +464,11 @@ const go2d = () => {
     0 8px 14px rgba(0, 0, 0, 0.45);
 }
 
-/* 播放点亮：键帽弹起 + 泛光 */
+/* 播放点亮：键帽弹起 + 泛光。
+   弹起用 2D 缩放而不是 translateZ：带景深位移的图层上，边框盒外的 box-shadow
+   在软件光栅化下会被按瓦片裁掉（白环和泛光缺一大块，不同像素密度缺的位置还不一样） */
 .key3d.lit {
-  transform: translateZ(16px) translateY(-3px);
+  transform: translateY(-3px) scale(1.03);
   box-shadow:
     0 10px 0 var(--key-side),
     0 16px 0 var(--key-bottom),
@@ -514,7 +517,9 @@ const go2d = () => {
   }
 }
 
-/* 键帽上的图腾：立在键面上的小立牌 */
+/* 键帽上的图腾：立在键面上的小立牌。
+   图标自己不带 drop-shadow：投影画在悬空的图标平面里，会和倾斜的键面相交，
+   越过交线的部分被键面挡住，星角之间会切出一条直线 */
 .key-icon {
   position: absolute;
   left: 50%;
@@ -522,8 +527,31 @@ const go2d = () => {
   transform: translate(-50%, -50%) rotateX(-24deg) translateZ(14px);
   font-size: min(24cqw, 96px);
   line-height: 1;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
   pointer-events: none;
+}
+
+/* 图标落在键面上的影子：贴着图标脚下的一小片椭圆，留在键面平面里 */
+.icon-shadow {
+  position: absolute;
+  left: 50%;
+  top: calc(44% + min(24cqw, 96px) * 0.36);
+  width: min(15cqw, 60px);
+  height: min(3.6cqw, 15px);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse,
+    rgba(30, 14, 40, 0.38) 0%,
+    rgba(30, 14, 40, 0.24) 50%,
+    rgba(30, 14, 40, 0) 74%
+  );
+  transition: opacity 0.14s ease;
+  pointer-events: none;
+}
+
+/* 点亮时键面自己发光，影子跟着变淡 */
+.key3d.lit .icon-shadow {
+  opacity: 0.45;
 }
 
 /* 底部喇叭格栅 */

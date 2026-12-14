@@ -224,15 +224,14 @@ const go2d = () => {
   padding: 10px 4px 22px;
 }
 
-/* 桌面：一块微亮的斜面，给卡牌一个"搁在上面"的基准 */
+/* 桌面：一块微亮的斜面，给卡牌一个"搁在上面"的基准。
+   远端渐隐而不是一条硬边：硬边会从牌与牌的间隙里露出来，看着像接缝 */
 .table-top {
   position: absolute;
-  inset: 12% 2% 0;
-  background: linear-gradient(180deg, #3b4d78 0%, #2e3d62 100%);
+  inset: 4% 2% 0;
+  background: linear-gradient(180deg, rgba(59, 77, 120, 0) 0%, #3b4d78 24%, #2e3d62 100%);
   border-radius: 26px 26px 0 0;
-  box-shadow:
-    inset 0 18px 34px rgba(255, 255, 255, 0.08),
-    inset 0 -10px 30px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 -10px 30px rgba(0, 0, 0, 0.4);
   transform: rotateX(16deg);
   transform-origin: 50% 100%;
 }
@@ -271,7 +270,9 @@ const go2d = () => {
   transform: translateZ(14px);
 }
 
-/* 卡片本体：翻转 + 厚度感（多层投影叠出侧边） */
+/* 卡片本体：翻转 + 厚度感（多层投影叠出侧边）。
+   「浮起」一律写成 translateZ(...) rotateY(180deg)：translateZ 排在 rotateY 之后的话，
+   是在已经翻转 180° 的坐标系里位移，正的 z 朝屏幕里——卡片其实是往桌子里沉 */
 .card-body {
   position: absolute;
   inset: 0;
@@ -285,28 +286,28 @@ const go2d = () => {
 
 /* 翻开后底面朝观众，悬停改为浮起不动（避免 hover 与翻转打架） */
 .card3d.flipped:hover .card-body {
-  transform: rotateY(180deg) translateZ(10px);
+  transform: translateZ(10px) rotateY(180deg);
 }
 
 /* 配对成功：持久浮起（动画终点 = 类终态，避免回弹） */
 .card3d.matched .card-body {
-  transform: rotateY(180deg) translateZ(22px);
+  transform: translateZ(22px) rotateY(180deg);
   animation: matchedPop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
 .card3d.matched:hover .card-body {
-  transform: rotateY(180deg) translateZ(22px);
+  transform: translateZ(22px) rotateY(180deg);
 }
 
 @keyframes matchedPop {
   0% {
-    transform: rotateY(180deg) translateZ(0);
+    transform: translateZ(0) rotateY(180deg);
   }
   45% {
-    transform: rotateY(180deg) translateZ(46px);
+    transform: translateZ(46px) rotateY(180deg);
   }
   100% {
-    transform: rotateY(180deg) translateZ(22px);
+    transform: translateZ(22px) rotateY(180deg);
   }
 }
 
@@ -324,10 +325,10 @@ const go2d = () => {
 .card-front {
   background: linear-gradient(160deg, #fffdf6 0%, #f4ecd8 100%);
   transform: rotateY(180deg);
+  /* 卡面只留内侧的厚度线；朝外的投影由 .card-shadow 画（见下） */
   box-shadow:
     inset 0 3px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -4px 0 rgba(120, 96, 60, 0.28),
-    0 6px 14px rgba(10, 16, 32, 0.45);
+    inset 0 -4px 0 rgba(120, 96, 60, 0.28);
 }
 
 /* 卡面边缘的"厚度"高光条 */
@@ -345,8 +346,7 @@ const go2d = () => {
     linear-gradient(155deg, #8d6cc4 0%, #6a4fae 58%, #553c92 100%);
   box-shadow:
     inset 0 3px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -5px 0 rgba(30, 16, 66, 0.5),
-    0 8px 16px rgba(10, 16, 32, 0.5);
+    inset 0 -5px 0 rgba(30, 16, 66, 0.5);
 }
 
 .card-back::after {
@@ -362,27 +362,32 @@ const go2d = () => {
   filter: drop-shadow(0 3px 4px rgba(30, 16, 66, 0.55));
 }
 
-/* 卡片投在桌面上的影子：翻起/悬停时影子随高度变化 */
+/* 卡片投在桌面上的影子：翻起/悬停时影子随高度变化。
+   - 必须待在卡片后面（负 z）：正的 translateZ 会让它浮到卡面上方，在每张卡正中盖出一团椭圆
+   - 卡片朝外的投影统一由它画：它是独立合成层；卡面自己的模糊 box-shadow 画在倾斜的牌桌
+     图层里，会被裁在牌桌边界附近，外侧一圈基本显示不出来 */
 .card-shadow {
   position: absolute;
-  inset: 8% 6% 0;
-  border-radius: 40%;
-  background: rgba(8, 12, 26, 0.4);
-  filter: blur(7px);
-  transform: translateZ(1px);
+  /* 左右比卡片略宽、下沿探出一点：四周一圈淡晕，下沿最重（光从上方来） */
+  inset: 2% -1.5% -2.5%;
+  border-radius: 22px;
+  background: rgba(8, 12, 26, 0.5);
+  filter: blur(8px);
+  transform: translateZ(-2px) translateY(2px);
   transition:
     transform 0.3s ease,
     opacity 0.3s ease;
 }
 
+/* 卡片离桌面越高，影子越大、越淡 */
 .card3d:hover .card-shadow {
-  transform: translateZ(1px) scale(1.06);
-  opacity: 0.75;
+  transform: translateZ(-2px) translateY(4px) scale(1.06);
+  opacity: 0.7;
 }
 
 .card3d.matched .card-shadow {
-  transform: translateZ(1px) scale(0.88);
-  opacity: 0.9;
+  transform: translateZ(-2px) translateY(6px) scale(1.1);
+  opacity: 0.55;
 }
 
 .card-image {
