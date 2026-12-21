@@ -8,7 +8,6 @@ vi.mock('@/static/images/games/tank/tank-enemy.svg', () => ({ default: 'tank-ene
 vi.mock('@/static/images/games/tank/tank-boss.svg', () => ({ default: 'tank-boss.svg' }));
 vi.mock('@/static/images/games/tank/bullet-player.svg', () => ({ default: 'bullet-player.svg' }));
 vi.mock('@/static/images/games/tank/bullet-enemy.svg', () => ({ default: 'bullet-enemy.svg' }));
-vi.mock('@/static/images/games/tank/ground.svg', () => ({ default: 'ground.svg' }));
 
 // Mock 所有依赖
 vi.mock('@/composables/useGameSounds', () => ({

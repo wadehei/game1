@@ -15,7 +15,7 @@ import tankEnemySvg from '@/static/images/games/tank/tank-enemy.svg';
 import tankBossSvg from '@/static/images/games/tank/tank-boss.svg';
 import bulletPlayerSvg from '@/static/images/games/tank/bullet-player.svg';
 import bulletEnemySvg from '@/static/images/games/tank/bullet-enemy.svg';
-import groundSvg from '@/static/images/games/tank/ground.svg';
+import { paintBattlefield } from '@/utils/tankBattlefield';
 
 // ── 实体类型 ──
 export interface Tank {
@@ -182,7 +182,6 @@ export function useTankEngine() {
         boss: tankBossSvg,
         bulletPlayer: bulletPlayerSvg,
         bulletEnemy: bulletEnemySvg,
-        ground: groundSvg,
       });
       imagesLoaded.value = true;
     }
@@ -405,17 +404,37 @@ export function useTankEngine() {
   const ensureBackground = (w: number, h: number) => {
     if (bgCanvas && bgCanvasWidth === w && bgCanvasHeight === h) return;
     bgCanvas = document.createElement('canvas');
-    bgCanvas.width = w;
-    bgCanvas.height = h;
+    // 背景层按设备像素建图（主画布的 transform 就是 dpr 倍）：草叶、石子这些细节在高分屏上才不发虚
+    const dpr = ctx?.getTransform?.().a || 1;
+    bgCanvas.width = Math.round(w * dpr);
+    bgCanvas.height = Math.round(h * dpr);
     bgCanvasWidth = w;
     bgCanvasHeight = h;
     const bgCtx = bgCanvas.getContext('2d')!;
-    bgCtx.fillStyle = '#8B4513';
-    bgCtx.fillRect(0, 0, w, h);
-    const groundImg = tankImages.get('ground');
-    if (groundImg) {
-      bgCtx.drawImage(groundImg, 0, h - 60, w, 60);
+    bgCtx.scale(dpr, dpr);
+    paintBattlefield(bgCtx, w, h);
+  };
+
+  /** 爆炸火光：旋转的锯齿星形（纯色填充，不走径向渐变） */
+  const burstPath = (
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    outer: number,
+    inner: number,
+    spikes: number,
+    rotation: number
+  ) => {
+    c.beginPath();
+    for (let k = 0; k < spikes * 2; k += 1) {
+      const r = k % 2 === 0 ? outer : inner;
+      const a = rotation + (Math.PI * k) / spikes;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a) * r;
+      if (k === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
     }
+    c.closePath();
   };
 
   const render = () => {
@@ -426,9 +445,9 @@ export function useTankEngine() {
 
     c.clearRect(0, 0, w, h);
 
-    // perf: single drawImage for cached background
+    // perf: single drawImage for cached background（目标尺寸按 CSS 像素给，主画布的 dpr 变换把它 1:1 贴回去）
     ensureBackground(w, h);
-    c.drawImage(bgCanvas!, 0, 0);
+    c.drawImage(bgCanvas!, 0, 0, w, h);
 
     enemies.forEach((enemy) => {
       const enemyImg = tankImages.get(enemy.hp > 3 ? 'boss' : 'enemy');
@@ -519,23 +538,15 @@ export function useTankEngine() {
           continue;
         }
 
-        // perf: use fillArc with globalAlpha instead of creating radial gradient per frame
+        // perf: 两层纯色填充代替每帧建径向渐变——外圈火光（随膨胀微转的锯齿星）+ 内芯亮黄
         c.globalAlpha = e.alpha;
         c.fillStyle = e.color;
-        c.beginPath();
-        c.arc(e.x, e.y, e.radius * 1.6, 0, Math.PI * 2);
+        burstPath(c, e.x, e.y, e.radius * 1.7, e.radius * 1.05, 8, e.radius * 0.3);
         c.fill();
-        c.strokeStyle = e.color;
-        c.lineWidth = 2;
-        for (let k = 0; k < 4; k++) {
-          const angle = (Math.PI / 2) * k + e.radius * 0.3;
-          const r1 = e.radius * 1.2;
-          const r2 = e.radius * 1.9;
-          c.beginPath();
-          c.moveTo(e.x + Math.cos(angle) * r1, e.y + Math.sin(angle) * r1);
-          c.lineTo(e.x + Math.cos(angle) * r2, e.y + Math.sin(angle) * r2);
-          c.stroke();
-        }
+        c.fillStyle = '#FFF6C8';
+        c.beginPath();
+        c.arc(e.x, e.y, e.radius * 0.8, 0, Math.PI * 2);
+        c.fill();
         c.globalAlpha = 1;
 
         explosions[expWriteIdx++] = e;
