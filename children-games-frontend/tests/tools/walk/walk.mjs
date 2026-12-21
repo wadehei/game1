@@ -15,6 +15,8 @@
 //   GPU=1                        用真实 GPU 渲染路径截图。验收阴影、发光、3D 效果时必须带：
 //                                默认的无头壳是软件光栅化，会造出真机上不存在的假瑕疵（见 lib/browser.mjs）
 // 注意：默认输出目录在 test-results/ 下，每次跑 playwright e2e 会被清空，要留存请换目录。
+// 每个路由还会报「被裁」：盒子伸到视口外的可见元素（按选择器归并）。换 WIDTH/HEIGHT 做桌面 / 平板 / 横屏体检：
+//   WIDTH=1280 HEIGHT=800 DPR=1 ... / WIDTH=844 HEIGHT=390 ... / WIDTH=768 HEIGHT=1024 ...
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launchBrowser, mockApiRoute } from '../lib/browser.mjs';
@@ -134,10 +136,67 @@ for (const route of paths) {
     ih: innerHeight,
   }));
   const overflow = state.sw > state.iw ? ` !!横向溢出 ${state.sw}>${state.iw}` : '';
+  // 被裁元素：盒子伸到视口外的可见元素。游戏页多是 overflow:hidden，页面级 scroll 量不出来，
+  // 所以逐个量盒子。只报最深层的那一批并按选择器归并；装饰元素（云朵、草地）探出屏外是正常的，要看截图判断
+  const clipped = await page.evaluate(() => {
+    const vw = innerWidth;
+    const vh = innerHeight;
+    const describe = (el) => {
+      const cls = (el.getAttribute('class') || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .join('.');
+      return el.tagName.toLowerCase() + (cls ? `.${cls}` : '');
+    };
+    const hits = [];
+    for (const el of document.body.querySelectorAll('*')) {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) continue;
+      // 可见盒子 = 自身盒子 ∩ 所有会裁剪的祖先（overflow / clip-path）：
+      // 拼图切片这类「故意溢出、再被父级裁掉」的元素不算被裁
+      let left = r.left;
+      let top = r.top;
+      let right = r.right;
+      let bottom = r.bottom;
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const pcs = getComputedStyle(p);
+        if (pcs.overflow === 'visible' && pcs.clipPath === 'none') continue;
+        const pr = p.getBoundingClientRect();
+        left = Math.max(left, pr.left);
+        top = Math.max(top, pr.top);
+        right = Math.min(right, pr.right);
+        bottom = Math.min(bottom, pr.bottom);
+      }
+      if (right <= left || bottom <= top) continue;
+      const over = Math.max(right - vw, bottom - vh, -left, -top);
+      if (over > 2) hits.push({ el, over, left, top, right, bottom, area: r.width * r.height });
+    }
+    const out = new Map();
+    for (const hit of hits) {
+      if (hits.some((h) => h.el !== hit.el && hit.el.contains(h.el))) continue;
+      const { el, over, left, top, right, bottom, area } = hit;
+      const visible =
+        ((Math.min(right, vw) - Math.max(left, 0)) * (Math.min(bottom, vh) - Math.max(top, 0))) /
+        area;
+      const key = describe(el);
+      const prev = out.get(key) || { n: 0, maxOver: 0, minVisible: 1 };
+      prev.n += 1;
+      prev.maxOver = Math.max(prev.maxOver, Math.round(over));
+      prev.minVisible = Math.min(prev.minVisible, visible);
+      out.set(key, prev);
+    }
+    return Array.from(
+      out,
+      ([k, v]) => `${k}×${v.n}(出屏${v.maxOver}px,可见${Math.round(v.minVisible * 100)}%)`
+    );
+  });
   console.log(
     `${route} -> ${state.url} scroll=${state.sw}x${state.sh}/${state.iw}x${state.ih}${overflow}${
-      errors.length ? `\n   ERRORS:\n   ${errors.join('\n   ')}` : ''
-    }`
+      clipped.length ? `\n   被裁: ${clipped.join(' | ')}` : ''
+    }${errors.length ? `\n   ERRORS:\n   ${errors.join('\n   ')}` : ''}`
   );
   if (errors.length) failed += 1;
   await ctx.close();

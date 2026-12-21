@@ -542,7 +542,10 @@ onUnmounted(() => {
   border-radius: 12px;
   padding: 10px;
   width: 100%;
-  max-width: 480px;
+  /* 棋板是正方形：只按可用高度封顶（顶栏 + 预览图约占 270px），手机上直接吃满宽度。
+     原来手机上封顶 280px，长屏上下各空出一大截，切片白白小了 20% */
+  max-width: min(480px, calc(100vh - 270px));
+  max-width: min(480px, calc(100dvh - 270px));
   margin: 0 auto auto;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
 }
@@ -597,12 +600,5 @@ onUnmounted(() => {
   position: absolute;
   top: 0;
   left: 0;
-}
-
-/* 响应式 */
-@media (max-width: 480px) {
-  .puzzle-board {
-    max-width: 280px;
-  }
 }
 </style>
