@@ -319,6 +319,41 @@ test.describe('儿童游戏乐园 - 全游戏测试', () => {
     await expect(page.locator('text=关卡')).toBeVisible();
   });
 
+  test.describe('1c. 横屏手机提示（只按竖屏设计的游戏页）', () => {
+    test.use({ viewport: { width: 844, height: 390 } });
+
+    test('数学小怪兽在横屏手机上提示转回竖屏，盖住开始门；转回竖屏后恢复', async ({ page }) => {
+      // 回归背景：这些页面横屏下答案选项 / 抓娃娃机按钮在屏幕外且页面不能滚动，根本玩不了。
+      // 通行做法是提示转回竖屏（而不是逐页重做横屏布局）
+      await page.goto('/#/math');
+      await page.waitForTimeout(1200);
+      await expect(page.locator('.rotate-overlay')).toBeVisible();
+      await expect(page.locator('.rotate-title')).toHaveText('把手机竖过来');
+      // 开始门被提示盖住：按钮中心点最上层的元素属于提示层
+      const gate = await page.locator('.gate-btn').boundingBox();
+      if (!gate) throw new Error('开始门没有盒子');
+      const covered = await page.evaluate(
+        ([x, y]) => document.elementFromPoint(x, y)?.closest('.rotate-overlay') !== null,
+        [gate.x + gate.width / 2, gate.y + gate.height / 2]
+      );
+      expect(covered).toBe(true);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.locator('.rotate-overlay')).toHaveCount(0);
+      await expect(page.locator('.gate-btn')).toBeVisible();
+    });
+
+    test('横屏下能完整显示的页面不提示', async ({ page }) => {
+      await page.goto('/#/memory-3d');
+      await page.waitForTimeout(1200);
+      await expect(page.locator('.rotate-overlay')).toHaveCount(0);
+      // 开始门没被盖住：点了就能开局铺牌
+      await expect(page.locator('.gate-btn')).toBeVisible();
+      await page.locator('.gate-btn').click();
+      await expect(page.locator('.card3d').first()).toBeVisible();
+    });
+  });
+
   test.describe('2. 接水果游戏', () => {
     test('Canvas 应正常渲染并显示水果', async ({ page }) => {
       await page.goto('/#/fruit');

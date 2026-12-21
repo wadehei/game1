@@ -5,6 +5,8 @@
     <RouteShell />
     <router-view />
     <RestOverlay :show="restShow" :countdown="restCountdown" @skip="skipRest" />
+    <!-- 横屏手机上只按竖屏设计的游戏页：全屏提示转回竖屏（组件很小，同步加载，进页面就要在） -->
+    <RotatePrompt :show="rotateShow" />
     <AchievementToast />
     <AppToast />
     <AppConfirm />
@@ -16,16 +18,19 @@ import { defineAsyncComponent } from 'vue';
 import { useRoute } from 'vue-router';
 import RouteProgress from '@/components/RouteProgress.vue';
 import RouteShell from '@/components/RouteShell.vue';
+import RotatePrompt from '@/components/RotatePrompt.vue';
 // 非首屏组件异步加载：减小初始 bundle 体积
 const RestOverlay = defineAsyncComponent(() => import('@/components/RestOverlay.vue'));
 const AchievementToast = defineAsyncComponent(() => import('@/components/AchievementToast.vue'));
 const AppToast = defineAsyncComponent(() => import('@/components/AppToast.vue'));
 const AppConfirm = defineAsyncComponent(() => import('@/components/AppConfirm.vue'));
 import { usePlayTimeGuard } from '@/composables/usePlayTimeGuard';
+import { useRotatePrompt } from '@/composables/useRotatePrompt';
 import { initVoice } from '@/utils/voice';
 
 const route = useRoute();
 const { restShow, restCountdown, skipRest } = usePlayTimeGuard(() => route.path);
+const { show: rotateShow } = useRotatePrompt(() => route.path);
 
 // 预热语音引擎（首次手势后可朗读引导语）
 initVoice();
