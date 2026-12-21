@@ -45,7 +45,7 @@
           v-for="prize in prizes"
           :key="prize.id"
           class="prize"
-          :class="{ gone: prize.grabbed }"
+          :class="{ gone: prize.grabbed, 'back-row': prize.row === 1 }"
           :style="{ left: prize.x * 100 + '%' }"
           :disabled="prize.grabbed"
         >
@@ -289,6 +289,9 @@ onMounted(() => {
 
 /* ── 奖品台 ── */
 .shelf {
+  /* 奖品图案大小（窄屏调小）与后排台阶的高度，两处要跟着一起变 */
+  --prize-size: 52px;
+  --step-h: calc(var(--prize-size) * 0.6);
   position: relative;
   z-index: 1;
   height: clamp(116px, 15vh, 150px);
@@ -297,17 +300,38 @@ onMounted(() => {
   overflow: hidden;
 }
 
+/* 池尾的台阶：一条比池底高的台面，后排奖品坐在上面 */
+.shelf::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--step-h);
+  box-sizing: border-box;
+  border-top: 2px solid #f3b3ce;
+  background: linear-gradient(180deg, #ffdcee 0%, #fbd6e6 100%);
+}
+
 .prize {
   position: absolute;
   bottom: 8px;
+  z-index: 1;
   transform: translateX(-50%);
-  font-size: 52px;
+  font-size: var(--prize-size);
   line-height: 1;
   background: none;
   border: none;
   cursor: default;
   padding: 0;
   filter: drop-shadow(0 2px 3px rgba(160, 90, 125, 0.3));
+}
+
+/* 后排：坐在台阶上，略小，画在前排后面 */
+.prize.back-row {
+  bottom: calc(8px + var(--step-h));
+  z-index: 0;
+  transform: translateX(-50%) scale(0.9);
 }
 
 .prize.gone {
@@ -397,8 +421,8 @@ onMounted(() => {
     height: clamp(140px, 26vh, 220px);
   }
 
-  .prize {
-    font-size: 36px;
+  .shelf {
+    --prize-size: 36px;
   }
 }
 </style>

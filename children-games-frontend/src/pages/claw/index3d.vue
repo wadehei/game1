@@ -172,6 +172,7 @@ onMounted(async () => {
         prizes: prizes.value.map((p) => ({
           id: p.id,
           x: p.x,
+          row: p.row,
           grabbed: p.grabbed,
           emoji: p.emoji,
         })),

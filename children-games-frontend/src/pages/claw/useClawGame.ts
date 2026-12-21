@@ -20,6 +20,7 @@ export interface Prize {
   id: number;
   emoji: string;
   x: number; // 0~1 归一化横向位置
+  row: 0 | 1; // 0=前排（贴着玻璃） 1=后排（架在池尾的台阶上）
   grabbed: boolean;
 }
 
@@ -30,6 +31,14 @@ export const TOYS = ['🧸', '🎁', '🐶', '🍭', '🚗', '🌈', '⭐', '�
 export const CLAW_MIN_X = 0.06;
 export const CLAW_MAX_X = 0.94;
 export const HIT_TOLERANCE = 0.09;
+
+// 奖品池布局：6 个奖品挤在一排会互相压住，所以分前后两排；同排奖品至少隔开 PRIZE_GAP
+//（渲染层的图案宽度按它定），每排最多放 ROW_CAPACITY 个。
+// PRIZE_GAP 取奖池宽度的 1/4：这样一排里已有 2 个时，第 3 个一定还有地方放（再宽就会出现两头堵死的摆法）
+export const PRIZE_MIN_X = 0.08;
+export const PRIZE_MAX_X = 0.92;
+export const PRIZE_GAP = (PRIZE_MAX_X - PRIZE_MIN_X) / 4;
+const ROW_CAPACITY = 3;
 
 const DROP_MS = 450;
 const GRAB_HOLD_MS = 180;
@@ -84,18 +93,60 @@ export function useClawGame(getRailWidth: () => number) {
   });
 
   // ── 奖品生成 ──
+  // 从一段连续范围里挖掉每个奖品两侧 ±gap，剩下的就是新奖品可以落的位置
+  const carve = (ranges: [number, number][], prizes: Prize[], gap: number) => {
+    let left = ranges;
+    for (const prize of prizes) {
+      const next: [number, number][] = [];
+      for (const [lo, hi] of left) {
+        if (prize.x - gap > lo) next.push([lo, Math.min(hi, prize.x - gap)]);
+        if (prize.x + gap < hi) next.push([Math.max(lo, prize.x + gap), hi]);
+      }
+      left = next;
+    }
+    return left;
+  };
+
+  // 给新奖品挑横向位置：只在「离本排每个奖品都至少 PRIZE_GAP」的范围里随机取，所以同排永远不会叠在一起；
+  // 另一排的奖品只是尽量避开（被前排挡掉一半也不好看），实在避不开时只保证本排不叠
+  const pickPrizeX = (sameRow: Prize[], otherRow: Prize[]): number => {
+    const whole: [number, number][] = [[PRIZE_MIN_X, PRIZE_MAX_X]];
+    let ranges = carve(carve(whole, sameRow, PRIZE_GAP), otherRow, PRIZE_GAP / 2);
+    if (ranges.length === 0) ranges = carve(whole, sameRow, PRIZE_GAP);
+    const total = ranges.reduce((sum, [lo, hi]) => sum + (hi - lo), 0);
+    // 本排被挤到一点空隙都不剩（按上面的 PRIZE_GAP 取值只会在临界时发生）：退到离本排奖品最远的那个端点
+    if (total <= 0) {
+      const nearest = (x: number): number => Math.min(...sameRow.map((p) => Math.abs(p.x - x)));
+      return [PRIZE_MIN_X, PRIZE_MAX_X].reduce((best, x) =>
+        nearest(x) > nearest(best) ? x : best
+      );
+    }
+    let roll = Math.random() * total;
+    for (const [lo, hi] of ranges) {
+      const len = hi - lo;
+      if (roll <= len) return lo + roll;
+      roll -= len;
+    }
+    return ranges[ranges.length - 1][1];
+  };
+
   const spawnPrize = (): Prize => {
     prizeSeq += 1;
-    // 避免与现有奖品过近（保证可抓）
-    let x = 0;
-    for (let tries = 0; tries < 20; tries += 1) {
-      x = 0.08 + Math.random() * 0.84;
-      if (!prizes.value.some((p) => !p.grabbed && Math.abs(p.x - x) < 0.14)) break;
-    }
+    const live = prizes.value.filter((p) => !p.grabbed);
+    const front = live.filter((p) => p.row === 0);
+    const back = live.filter((p) => p.row === 1);
+    // 补给人少的那排（一样多就交替放），哪一排都不会先挤满
+    let row: 0 | 1;
+    if (front.length >= ROW_CAPACITY) row = 1;
+    else if (back.length >= ROW_CAPACITY) row = 0;
+    else if (front.length !== back.length) row = front.length < back.length ? 0 : 1;
+    else row = prizeSeq % 2 === 0 ? 0 : 1;
+
     return {
       id: prizeSeq,
       emoji: TOYS[Math.floor(Math.random() * TOYS.length)],
-      x,
+      x: pickPrizeX(row === 0 ? front : back, row === 0 ? back : front),
+      row,
       grabbed: false,
     };
   };

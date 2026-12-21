@@ -1,6 +1,6 @@
 /**
  * 抓娃娃机逻辑层单测（2D/3D 共用的 useClawGame）
- * 覆盖：开局状态/下爪命中判定/未命中/达标胜利/巡航移动与边界反弹/暂停冻结
+ * 覆盖：开局状态/奖池前后两排布局/下爪命中判定/未命中/达标胜利/巡航移动与边界反弹/暂停冻结
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { defineComponent, h } from 'vue';
@@ -43,9 +43,34 @@ vi.mock('@/composables/useAdaptiveAssist', () => ({
   }),
 }));
 
-import { useClawGame, CLAW_MIN_X, CLAW_MAX_X } from '../../pages/claw/useClawGame';
+import {
+  useClawGame,
+  CLAW_MIN_X,
+  CLAW_MAX_X,
+  PRIZE_MIN_X,
+  PRIZE_MAX_X,
+  PRIZE_GAP,
+} from '../../pages/claw/useClawGame';
 
 let game: ReturnType<typeof useClawGame>;
+
+// 奖池里还没被抓走的奖品
+const livePrizes = () => game.prizes.value.filter((p) => !p.grabbed);
+// 奖池布局的两条规矩：每排最多 3 个；同排任意两个至少隔开 PRIZE_GAP（图案才不会压在一起）
+const expectPrizesSpread = () => {
+  const live = livePrizes();
+  for (const row of [0, 1] as const) {
+    const xs = live.filter((p) => p.row === row).map((p) => p.x);
+    expect(xs.length).toBeLessThanOrEqual(3);
+    for (const x of xs) {
+      expect(x).toBeGreaterThanOrEqual(PRIZE_MIN_X);
+      expect(x).toBeLessThanOrEqual(PRIZE_MAX_X);
+    }
+    for (let a = 0; a < xs.length; a += 1)
+      for (let b = a + 1; b < xs.length; b += 1)
+        expect(Math.abs(xs[a] - xs[b])).toBeGreaterThanOrEqual(PRIZE_GAP);
+  }
+};
 
 // 手动驱动的 rAF 管线（时间戳跨 pump 调用连续，与真实 rAF 一致）
 let rafCallbacks: ((ts: number) => void)[] = [];
@@ -101,6 +126,31 @@ describe('useClawGame', () => {
     expect(game.clawX.value).toBe(0.5);
     expect(game.timeLeft.value).toBe(75);
     expect(game.prizes.value.every((p) => !p.grabbed)).toBe(true);
+  });
+
+  it('奖池分前后两排：开局各 3 个，同排奖品互不挨着', async () => {
+    // 回归背景：奖品位置纯随机、6 个挤在一排，会叠成一团（3D 里两个独角兽摞成「双头」）
+    for (let round = 0; round < 30; round += 1) {
+      game.restartGame();
+      const live = livePrizes();
+      expect(live.filter((p) => p.row === 0)).toHaveLength(3);
+      expect(live.filter((p) => p.row === 1)).toHaveLength(3);
+      expectPrizesSpread();
+    }
+  });
+
+  it('连抓 40 次不断补位：奖池始终是 6 个，布局不乱', async () => {
+    await mountGame();
+    game.levelConfig.value.targetGrabs = 999; // 别中途通关
+    for (let i = 0; i < 40; i += 1) {
+      const target = livePrizes()[i % 3];
+      game.clawX.value = target.x; // 爪心对准
+      game.dropClaw();
+      vi.advanceTimersByTime(450 + 180 + 450); // 下爪 → 抓持 → 收爪完成（此时已补位）
+      expect(game.collected.value).toBe(i + 1);
+      expect(livePrizes()).toHaveLength(6);
+      expectPrizesSpread();
+    }
   });
 
   it('爪心对准奖品下爪必中：collected+1、奖品标记 grabbed', async () => {

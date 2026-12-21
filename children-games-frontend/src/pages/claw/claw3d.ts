@@ -2,7 +2,7 @@
  * 抓娃娃机 3D 场景（Three.js 渲染层，逻辑见 useClawGame）
  * 竖长的机柜（顶部招牌 / 大玻璃窗 / 底部奖池）；低多边形柜体 + 纯色材质；pixelRatio ≤ 1.5；
  * 奖品按 id 复用（天然对象池）。奖品是始终朝向镜头的插画图案精灵，图案与 2D 版同一套；
- * 贴图还没生成的那几帧先用低多边形占位体顶着。
+ * 贴图还没生成的那几帧先用低多边形占位体顶着。奖品分前后两排（排别由逻辑层给），后排坐在池尾的台阶上。
  * 相机距离随容器宽高比算到「整柜刚好入镜」，窄屏不会被裁掉两侧。
  */
 import { threeRuntime, type ThreeRuntime } from '@/utils/threeRuntime';
@@ -16,6 +16,8 @@ import { fitCameraDistance } from '@/utils/fitCamera';
 export interface Claw3dPrizeSnapshot {
   id: number;
   x: number; // 0~1 归一化
+  /** 0=前排（池底） 1=后排（池尾的台阶上） */
+  row: 0 | 1;
   grabbed: boolean;
   /** 奖品的 emoji，图案按它取插画 */
   emoji: string;
@@ -42,6 +44,11 @@ const CAB_H = 15;
 const BEAM_Y = CAB_H - 2.4; // 导轨横梁（爪子吊臂轨道）
 const PRIZE_Y = 0.62; // 奖品中心离地高度
 const SPRITE_SIZE = 1.75;
+// 奖品分前后两排：前排贴着玻璃放在池底，后排坐在池尾的台阶上（见 buildCabinet）——
+// 6 个奖品挤在一排会互相压住；后排有台阶托着，前排被抓走后它也不显得悬空
+const STEP_H = 0.95; // 台阶面离池底的高度（再矮前排就会挡掉后排的大半个身子）
+const STEP_D = 2.5; // 台阶进深
+const ROW_Z: [number, number] = [0.95, -0.95]; // 前排 / 后排的深度位置
 
 // 占位体的配色（贴图就绪前的临时样子，按奖品 id 轮换）
 const PRIZE_COLORS = [0xf6a5c0, 0xffd97a, 0x9fdcb4, 0x9ac1f0, 0xc9a7eb, 0xffab91];
@@ -220,6 +227,16 @@ export class ClawMachine3D {
     pool.receiveShadow = true;
     this.scene.add(pool);
 
+    // 池尾的台阶：后排奖品坐在上面
+    const step = new THREE.Mesh(
+      new THREE.BoxGeometry(CAB_W, STEP_H, STEP_D),
+      new THREE.MeshStandardMaterial({ color: 0xffc4da, roughness: 0.95 })
+    );
+    step.position.set(0, STEP_H / 2, -CAB_D / 2 + STEP_D / 2 + 0.15);
+    step.castShadow = true;
+    step.receiveShadow = true;
+    this.scene.add(step);
+
     // 前玻璃（透明薄板）：从池底一直到招牌下沿
     const glassH = CAB_H - 1.6;
     const glass = new THREE.Mesh(
@@ -318,7 +335,7 @@ export class ClawMachine3D {
     return (norm - 0.5) * (CAB_W - 1.6);
   }
 
-  private makePrize(id: number, emoji: string): import('three').Group {
+  private makePrize(id: number, emoji: string, row: 0 | 1): import('three').Group {
     const THREE = this.THREE;
     const group = new THREE.Group();
     const body = new THREE.Mesh(
@@ -329,12 +346,13 @@ export class ClawMachine3D {
     body.receiveShadow = true;
     group.add(body);
 
-    // 精灵不参与光照和阴影：影子另画一片贴在池底
+    // 精灵不参与光照和阴影：影子另画一片贴在奖品脚下（后排的落在台阶面上）
     const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat);
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = -PRIZE_Y + 0.02;
     group.add(shadow);
 
+    group.position.set(0, PRIZE_Y + row * STEP_H, ROW_Z[row]);
     group.userData = { emoji, body, sprite: null, shadow } satisfies PrizeVisual;
     return group;
   }
@@ -429,8 +447,8 @@ export class ClawMachine3D {
       }
       let mesh = this.prizeMeshes.get(prize.id);
       if (!mesh) {
-        mesh = this.makePrize(prize.id, prize.emoji);
-        mesh.position.set(this.normToX(prize.x), PRIZE_Y, (Math.random() - 0.5) * (CAB_D - 2.2));
+        mesh = this.makePrize(prize.id, prize.emoji, prize.row);
+        mesh.position.x = this.normToX(prize.x);
         this.scene.add(mesh);
         this.prizeMeshes.set(prize.id, mesh);
       }
