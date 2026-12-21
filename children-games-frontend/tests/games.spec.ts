@@ -125,6 +125,77 @@ test.describe('儿童游戏乐园 - 全游戏测试', () => {
       await settle();
     });
 
+    test('memory-3d 牌桌在宽屏 / 横屏 / 平板上都完整落在屏内，卡面保持竖版比例', async ({
+      page,
+    }) => {
+      // 回归背景：牌桌曾直接铺满场景（宽高 100%），1280×800 下卡片被拉成 300×147 的横条、
+      // 底排与两侧被裁出屏幕，横屏手机上星星溢出卡面。旧用例只数卡片，不量尺寸。
+      // 牌桌尺寸是纯 CSS（容器查询单位）随视口重排：每个关卡只加载一次，改视口后直接量
+      const sizes: Array<[number, number]> = [
+        [1280, 800], // 桌面宽屏
+        [1920, 1080], // 大屏（牌桌按高度反推）
+        [820, 1180], // 平板竖屏
+        [844, 390], // 横屏手机
+        [390, 844], // 手机
+      ];
+      // 后台难度覆盖也替身掉：本地库（线上还原）里记忆翻牌有关卡覆盖（如第 7 关 pairs: 4），
+      // 真后端一起时牌数就不按默认公式走
+      await page.route('**/api/level/**', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ code: 200, data: { override: null } }),
+        })
+      );
+      for (const level of [1, 7]) {
+        await page.unroute('**/api/game/progress**');
+        await page.route('**/api/game/progress**', (route) => {
+          // 列表接口要数组、单游戏接口要对象：两个 URL 命中同一个 pattern，按路径分发
+          const list = new URL(route.request().url()).pathname.endsWith('/game/progress');
+          const row = { gameId: 'memory', currentLevel: level };
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ code: 200, data: list ? [row] : row }),
+          });
+        });
+        await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+        // 停在相同 hash 不会重载组件：先离开再进
+        await page.goto('about:blank');
+        await page.goto('/#/memory-3d');
+        await waitForGameInit(page);
+        await expect(page.locator('.card3d')).toHaveCount(level === 1 ? 4 : 16);
+
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          await page.waitForTimeout(250);
+          const boxes = await page.locator('.card3d').evaluateAll((els) =>
+            els.map((el) => {
+              const r = el.getBoundingClientRect();
+              return {
+                left: r.left,
+                top: r.top,
+                right: r.right,
+                bottom: r.bottom,
+                w: r.width,
+                h: r.height,
+              };
+            })
+          );
+          const tag = `第 ${level} 关 @ ${width}x${height}`;
+          for (const [i, b] of boxes.entries()) {
+            expect(b.left, `${tag} 卡片 #${i} 左沿被裁`).toBeGreaterThanOrEqual(0);
+            expect(b.top, `${tag} 卡片 #${i} 上沿被裁`).toBeGreaterThanOrEqual(0);
+            expect(b.right, `${tag} 卡片 #${i} 右沿被裁`).toBeLessThanOrEqual(width);
+            expect(b.bottom, `${tag} 卡片 #${i} 下沿被裁`).toBeLessThanOrEqual(height);
+            // 卡面 1:1.28 立起 10° 后投影的高宽比 ≈ 1.2~1.25：横条、细长条都不行
+            expect(b.h / b.w, `${tag} 卡片 #${i} 高宽比`).toBeGreaterThan(1.1);
+            expect(b.h / b.w, `${tag} 卡片 #${i} 高宽比`).toBeLessThan(1.4);
+          }
+        }
+      }
+    });
+
     test('mole-3d 场景渲染出 9 个立体洞口', async ({ page }) => {
       await page.goto('/#/mole-3d');
       await waitForGameInit(page);

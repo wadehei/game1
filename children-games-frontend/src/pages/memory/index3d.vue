@@ -18,14 +18,15 @@
     <!-- 3D 场景：卡牌摆在微倾的桌面上。
          点击接在没做变换的 .scene 上、按每张卡投影到屏幕上的盒子判命中：
          牌桌是 preserve-3d 斜面，Chromium 在透视 3D 上下文里对卡牌的命中测试不稳——
-         近端一排卡片上有整条横带被牌桌「盖住」点不到，真机上点卡片边缘会没反应 -->
-    <div ref="sceneRef" class="scene" @click="onSceneClick">
+         近端一排卡片上有整条横带被牌桌「盖住」点不到，真机上点卡片边缘会没反应。
+         行列数与牌桌尺寸都以 .scene 为准（尺寸容器）：牌桌的宽高按场景的 cqw/cqh 反推，见样式 -->
+    <div ref="sceneRef" class="scene" :style="sceneStyle" @click="onSceneClick">
       <div class="table-top"></div>
       <div
         class="board3d"
         :style="{
           gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
-          gridTemplateRows: `repeat(${Math.ceil(totalCards / gridSize)}, 1fr)`,
+          gridTemplateRows: `repeat(${rowCount}, 1fr)`,
         }"
       >
         <div
@@ -165,6 +166,13 @@ const nearMissText = computed(() => {
   return rest > 0 ? `还剩 ${rest} 对没配上，再找找看` : '';
 });
 
+// 牌桌的行列数：样式按它们把牌桌宽高反推成 1:1.28 的竖版牌面（与 2D 版同一口径）
+const rowCount = computed(() => Math.ceil(totalCards.value / gridSize.value));
+const sceneStyle = computed(() => ({
+  '--cols': String(gridSize.value),
+  '--rows': String(rowCount.value),
+}));
+
 const go2d = () => {
   setGameMode('memory', '2d');
   router.push('/memory');
@@ -235,7 +243,32 @@ const go2d = () => {
 }
 
 /* ─── 3D 场景 ─────────────────────────── */
+/* 场景是尺寸容器，牌桌与桌面的尺寸都按它的 cqw/cqh（内容盒）反推：
+   - 卡面保持 1:1.28 的竖版比例（与 2D 版同一口径），宽屏按高度反推、窄屏按宽度反推——
+     原来牌桌直接铺满场景，桌面/横屏上卡片被拉成横条、底排与两侧被裁出屏幕
+   - 牌桌绕横轴立起 10°、透视距离 1100px（与下方 transform / perspective 一致），
+     透视原点在牌桌中心的上方：近端一排被放大、远端一排被缩小。下面几个系数都由这组几何推出 */
 .scene {
+  --gap: 10px;
+  --card-ratio: 1.28;
+  /* 三个透视系数先给固定的近似值兜底（不支持三角函数的旧内核），支持时在下面的 @supports 里换成精确值——
+     精确式里任何一个失效都会让 --board-w 整条作废、牌桌塌成 0×0 */
+  --h-fit: calc(100cqh / 1.04 * 0.985);
+  --near: 1.075;
+  --board-sink: calc(var(--board-h) * 0.024);
+  /* 行列数由模板写入 */
+  --board-w: min(
+    calc(100cqw / var(--near)),
+    calc(
+      (var(--h-fit) - (var(--rows) - 1) * var(--gap)) / var(--rows) / var(--card-ratio) *
+        var(--cols) + (var(--cols) - 1) * var(--gap)
+    ),
+    /* 大屏上卡片别无限放大 */ calc(var(--cols) * 220px + (var(--cols) - 1) * var(--gap))
+  );
+  --card-w: calc((var(--board-w) - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  --board-h: calc(var(--card-w) * var(--card-ratio) * var(--rows) + (var(--rows) - 1) * var(--gap));
+  /* 桌面比牌桌两侧各宽一点；牌桌几乎占满时收到场景宽 */
+  --table-w: min(96%, calc(var(--board-w) + 72px));
   flex: 1;
   min-height: 0;
   position: relative;
@@ -244,14 +277,37 @@ const go2d = () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  container: scene / size;
   padding: 10px 4px 22px;
+}
+
+/* 透视系数的精确值。牌桌高要先折成纯数字才能平方或相除：CSS 里长度不能直接做这两种运算，
+   用 tan(atan2(长度, 1px))（支持容器查询单位的浏览器基本都支持，个别旧内核走上面的兜底值）。
+   条件里要写成合法的声明：tan() 返回的是数字，直接当 width 会被判为不支持 */
+@supports (width: calc(1px * tan(atan2(1px, 1px)))) {
+  .scene {
+    /* 透视把整块牌桌拉长约 (0.9855 + 0.5% × 场景高) 倍 */
+    --stretch: tan(atan2(0.9855px + 0.00505cqh, 1px));
+    /* 牌桌允许的最大高度：按拉伸系数反推，再留 1.5% 给抬起（悬停/配对）的卡片 */
+    --h-fit: calc(100cqh / var(--stretch) * 0.985);
+    /* 近端一排的放大倍数 = 1 / (1 − 牌桌高 / 12670px)。按「最大允许高度」算是偏保守的上界，不随牌桌变矮反复迭代 */
+    --h-fit-num: tan(atan2(var(--h-fit), 1px));
+    --near: calc(1 / (1 - var(--h-fit-num) / 12670));
+    /* 透视还会把整块牌桌往下带（近端放大、远端缩小都朝下）：位移 ≈ 牌桌高² × sin(20°) / (8 × 1100px) */
+    --board-h-num: tan(atan2(var(--board-h), 1px));
+    --board-sink: calc(var(--board-h) * var(--board-h-num) * 0.0000389);
+  }
 }
 
 /* 桌面：一块微亮的斜面，给卡牌一个"搁在上面"的基准。
    远端渐隐而不是一条硬边：硬边会从牌与牌的间隙里露出来，看着像接缝 */
 .table-top {
   position: absolute;
-  inset: 4% 2% 0;
+  left: 50%;
+  top: 4%;
+  bottom: 0;
+  width: var(--table-w);
+  margin-left: calc(var(--table-w) / -2);
   background: linear-gradient(180deg, rgba(59, 77, 120, 0) 0%, #3b4d78 24%, #2e3d62 100%);
   border-radius: 26px 26px 0 0;
   box-shadow: inset 0 -10px 30px rgba(0, 0, 0, 0.4);
@@ -262,10 +318,12 @@ const go2d = () => {
 .board3d {
   position: relative;
   display: grid;
-  gap: 10px;
-  width: 100%;
-  height: 100%;
+  gap: var(--gap);
+  width: var(--board-w);
+  height: var(--board-h);
+  /* 以中心为轴微微立起，再整体上移 --board-sink 抵消透视下移，牌桌投影正好居中 */
   transform: rotateX(10deg);
+  translate: 0 calc(var(--board-sink) * -1);
   transform-style: preserve-3d;
 }
 
@@ -274,6 +332,8 @@ const go2d = () => {
   min-height: 0;
   cursor: pointer;
   transform-style: preserve-3d;
+  /* 卡面细节（圆角、徽记、投影）按卡片自身宽度缩放 */
+  container-type: inline-size;
   animation: cardLand 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
   -webkit-tap-highlight-color: transparent;
 }
@@ -338,7 +398,7 @@ const go2d = () => {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  border-radius: 14px;
+  border-radius: 8.4cqw;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -358,8 +418,8 @@ const go2d = () => {
 .front-edge {
   position: absolute;
   inset: 0;
-  border-radius: 14px;
-  border: 2px solid rgba(185, 152, 92, 0.4);
+  border-radius: 8.4cqw;
+  border: clamp(1px, 1.2cqw, 2px) solid rgba(185, 152, 92, 0.4);
   pointer-events: none;
 }
 
@@ -375,13 +435,14 @@ const go2d = () => {
 .card-back::after {
   content: '';
   position: absolute;
-  inset: 6px;
-  border: 2px dashed rgba(255, 255, 255, 0.55);
-  border-radius: 10px;
+  inset: 3.6cqw;
+  border: clamp(1px, 1.2cqw, 2px) dashed rgba(255, 255, 255, 0.55);
+  border-radius: 6cqw;
 }
 
+/* 徽记跟随卡片宽度（原来按视口 vmin 定：横条卡片上星星会溢出卡面） */
 .back-emblem {
-  font-size: clamp(42px, 16vmin, 80px);
+  font-size: 44cqw;
   filter: drop-shadow(0 3px 4px rgba(30, 16, 66, 0.55));
 }
 
@@ -393,9 +454,9 @@ const go2d = () => {
   position: absolute;
   /* 左右比卡片略宽、下沿探出一点：四周一圈淡晕，下沿最重（光从上方来） */
   inset: 2% -1.5% -2.5%;
-  border-radius: 22px;
+  border-radius: 13cqw;
   background: rgba(8, 12, 26, 0.5);
-  filter: blur(8px);
+  filter: blur(4.8cqw);
   transform: translateZ(-2px) translateY(2px);
   transition:
     transform 0.3s ease,
