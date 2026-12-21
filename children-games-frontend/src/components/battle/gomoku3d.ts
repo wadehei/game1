@@ -1,13 +1,14 @@
 /**
  * 五子棋 3D 棋盘（Three.js 渲染层，状态契约与 GomokuBoard 2D 完全一致）
  * 立体棋子 + 拖拽旋转视角 + 落子 raycast；低多边形，pixelRatio ≤ 1.5
+ * 相机距离按视角与容器宽高比自动取景（整块棋盘始终在画面里），不写死
  * 棋盘网格线为程序化 canvas 纹理（与 ddz 牌面纹理同思路，非外部贴图模型）
  */
 import { threeRuntime, type ThreeRuntime } from '@/utils/threeRuntime';
+import { MAX_PIXEL_RATIO } from '@/composables/use3dGuard';
+import { fitCameraDistance } from '@/utils/fitCamera';
 
 type THREE = ThreeRuntime;
-
-import { MAX_PIXEL_RATIO } from '@/composables/use3dGuard';
 
 export interface Gomoku3dState {
   board: number[][];
@@ -31,6 +32,12 @@ const BOARD_W = (BOARD_SIZE - 1) * CELL; // 14
 const STONE_Y = 0.42;
 const DROP_H = 1.6;
 
+// 相机注视点从棋盘中心往近端偏一点：透视会把近端展开得更宽，盯着正中看时棋盘整体挤向画面下方
+const LOOK_OFFSET = 1.3;
+// 必须完整入镜的范围 = 底座外沿再留一点边，这样棋盘四角不会被画框裁掉，也不至于四周顶满
+const CAM_FOV = 45;
+const FIT_BOX = { x: BOARD_W / 2 + 1.9, yMin: -1.3, yMax: 1.25, z: BOARD_W / 2 + 1.9 };
+
 export class GomokuBoard3D {
   private scene: import('three').Scene;
   private camera: import('three').PerspectiveCamera;
@@ -52,10 +59,13 @@ export class GomokuBoard3D {
   private stones = new Map<string, import('three').Mesh>();
   private lastMark: import('three').Mesh | null = null;
 
-  // 轨道相机参数（拖拽旋转）
+  // 轨道相机参数（拖拽旋转）。距离不写死：按当前视角和容器宽高比算到「整块棋盘刚好入镜」——
+  // 写死距离在竖屏容器里会把底座近端的两角挤出画面
   private theta = 0;
   private phi = 0.98; // 与水平面夹角（弧度）
-  private radius = 15.5;
+  private radius = 0;
+  private fitRadius = 0;
+  private fitKey = ''; // 上次算距离时的视角 + 宽高比；没变就不必重算
   private dragging = false;
   private dragMoved = false;
   private lastPointer = { x: 0, y: 0 };
@@ -74,10 +84,10 @@ export class GomokuBoard3D {
     this.scene.background = new THREE.Color(0xf5f7fa);
 
     this.camera = new THREE.PerspectiveCamera(
-      45,
+      CAM_FOV,
       this.container.clientWidth / this.container.clientHeight,
       0.1,
-      80
+      400
     );
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -94,7 +104,7 @@ export class GomokuBoard3D {
     this.stoneGroup = new THREE.Group();
     this.scene.add(this.stoneGroup);
 
-    this.updateCamera();
+    this.updateCamera(true);
 
     this.boundHandleResize = this.handleResize.bind(this);
     window.addEventListener('resize', this.boundHandleResize);
@@ -226,13 +236,25 @@ export class GomokuBoard3D {
     return mesh;
   }
 
-  private updateCamera(): void {
-    this.camera.position.set(
-      this.radius * Math.cos(this.phi) * Math.sin(this.theta),
-      this.radius * Math.sin(this.phi),
-      this.radius * Math.cos(this.phi) * Math.cos(this.theta)
+  /** 相机 = 注视点 + 退后方向 × 距离。视角或容器宽高比变了就重算距离，整块棋盘始终在画面里 */
+  private updateCamera(snap = false): void {
+    const THREE = this.THREE;
+    const back = new THREE.Vector3(
+      Math.cos(this.phi) * Math.sin(this.theta),
+      Math.sin(this.phi),
+      Math.cos(this.phi) * Math.cos(this.theta)
     );
-    this.camera.lookAt(0, 0, 0);
+    // 注视点沿水平方向往近端偏（拖拽转了视角，近端也跟着转）
+    const target = new THREE.Vector3(back.x, 0, back.z).normalize().multiplyScalar(LOOK_OFFSET);
+    const key = `${this.theta.toFixed(4)}|${this.phi.toFixed(4)}|${this.camera.aspect.toFixed(4)}`;
+    if (key !== this.fitKey) {
+      this.fitRadius = fitCameraDistance(THREE, this.camera, target, back, FIT_BOX);
+      this.fitKey = key;
+    }
+    // 距离平滑地跟到目标：拖拽转视角时不要一格一格地跳
+    this.radius = snap ? this.fitRadius : this.radius + (this.fitRadius - this.radius) * 0.25;
+    this.camera.position.copy(target).addScaledVector(back, this.radius);
+    this.camera.lookAt(target);
   }
 
   private sync(): void {
@@ -380,6 +402,7 @@ export class GomokuBoard3D {
   startRenderLoop(): void {
     const animate = (): void => {
       this.animationFrameId = requestAnimationFrame(animate);
+      this.updateCamera();
       this.sync();
       this.renderer.render(this.scene, this.camera);
     };
@@ -400,6 +423,8 @@ export class GomokuBoard3D {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    // 宽高比变了，能看见的范围也变了：容器变窄要退远一点，棋盘两侧才不会被裁
+    this.updateCamera(true);
   }
 
   dispose(): void {
