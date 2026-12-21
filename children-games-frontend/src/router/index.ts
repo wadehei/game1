@@ -141,11 +141,17 @@ const routes = [
     name: 'Doudizhu',
     component: () => import('@/pages/doudizhu/index.vue'),
   },
-  {
-    path: '/doudizhu-3d',
-    name: 'Doudizhu3D',
-    component: () => import('@/pages/doudizhu/index3d.vue'),
-  },
+  // 3D 原型（见 utils/games3d 的 DEV_ONLY_3D_PROTOTYPES）不对用户开放：只在开发环境注册路由。
+  // 构建时 DEV 被静态替换成 false，生产包里既没有这条路由、也不带它的页面 chunk，直达会落兜底回首页
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: '/doudizhu-3d',
+          name: 'Doudizhu3D',
+          component: () => import('@/pages/doudizhu/index3d.vue'),
+        },
+      ]
+    : []),
   {
     // 已删游戏（/balloon 等）或手输错链接的兜底，回首页而不是空白
     path: '/:pathMatch(.*)*',

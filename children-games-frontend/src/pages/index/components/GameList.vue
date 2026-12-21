@@ -18,7 +18,7 @@
       </div>
       <div class="game-name">
         {{ game.name }}
-        <span v-if="game.has3d" class="badge3d">3D</span>
+        <span v-if="has3dVersion(game.id)" class="badge3d">3D</span>
       </div>
       <div class="game-stars">
         <EmojiText
@@ -53,6 +53,7 @@
 <script setup lang="ts">
 import EmojiText from '@/components/EmojiText.vue';
 import { type GameCatalogItem } from '@/utils/gameCatalog';
+import { has3dVersion } from '@/utils/games3d';
 import { prefetchGame } from '@/utils/prefetch';
 
 defineProps<{

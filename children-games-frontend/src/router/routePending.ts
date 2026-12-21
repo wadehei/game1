@@ -1,6 +1,7 @@
 import { computed, shallowRef } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 import { SINGLE_PLAYER_GAMES } from '@children-games/shared';
+import { has3dVersion } from '@/utils/games3d';
 
 /**
  * 路由首帧占位：记录「正在解析的目标路由」
@@ -64,23 +65,9 @@ export const DEFAULT_ROUTE_TITLE = '儿童游戏乐园';
 const ROUTE_3D_SUFFIX = '-3d';
 
 /**
- * 有 3D 变体路由的游戏（路由表写作 /{id}-3d）。
- * 与路由表、utils/prefetch.ts 的 ROUTE_3D 保持一致，由测试对照真实路由表防漂移；
- * 不在这里登记的 id 即使拼出 -3d 也按未知地址处理。
- */
-const ROUTE_3D_GAME_IDS: readonly string[] = [
-  'claw',
-  'doudizhu',
-  'match3',
-  'memory',
-  'mole',
-  'simon',
-];
-
-/**
  * 把目标地址转成显示用标题。
- * 游戏地址取注册表里的中文名，3D 变体追加「3D」；其余地址给通用标题。
- * 只做字符串解析，不依赖 router 实例。
+ * 游戏地址取注册表里的中文名，有 3D 版的游戏（名单见 utils/games3d）的变体追加「3D」；
+ * 其余地址给通用标题。只做字符串解析，不依赖 router 实例。
  */
 export function describeTarget(path: string): string {
   const segment = path.split('?')[0].replace(/^\//, '');
@@ -88,7 +75,8 @@ export function describeTarget(path: string): string {
 
   const is3d = segment.endsWith(ROUTE_3D_SUFFIX);
   const id = is3d ? segment.slice(0, -ROUTE_3D_SUFFIX.length) : segment;
-  if (!id || (is3d && !ROUTE_3D_GAME_IDS.includes(id))) return DEFAULT_ROUTE_TITLE;
+  // 没登记的 id 即使拼出 -3d 也按未知地址处理（开发环境的 3D 原型同理）
+  if (!id || (is3d && !has3dVersion(id))) return DEFAULT_ROUTE_TITLE;
 
   const game = SINGLE_PLAYER_GAMES.find((g) => g.id === id);
   if (!game) return DEFAULT_ROUTE_TITLE;

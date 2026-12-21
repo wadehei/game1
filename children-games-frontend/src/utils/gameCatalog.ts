@@ -18,8 +18,7 @@ export interface GameCatalogItem {
   totalLevels: number;
   icon: string;
   bgColor: string;
-  /** 有 3D 版（首页卡片展示徽章） */
-  has3d?: boolean;
+  // 有没有 3D 版不在这里写：统一问 utils/games3d 的 has3dVersion（曾在这里手抄一份，早已对不上）
   /** 图标是白色线稿（为彩色底设计）：首页磁贴需用深色底座，放白底上会看不见 */
   lightIcon?: boolean;
 }
@@ -31,7 +30,6 @@ export const games: readonly GameCatalogItem[] = [
     totalLevels: 20,
     icon: iconMemorySvg,
     bgColor: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-    has3d: true,
   },
   {
     id: 'fruit',
@@ -60,7 +58,6 @@ export const games: readonly GameCatalogItem[] = [
     totalLevels: 20,
     icon: iconMoleSvg,
     bgColor: 'linear-gradient(135deg, #8bd446 0%, #4e9a26 100%)',
-    has3d: true,
   },
   {
     id: 'simon',
@@ -68,7 +65,6 @@ export const games: readonly GameCatalogItem[] = [
     totalLevels: 15,
     icon: iconSimonSvg,
     bgColor: 'linear-gradient(135deg, #1a1a2e 0%, #5f27cd 100%)',
-    has3d: true,
   },
   {
     id: 'math',
@@ -92,7 +88,6 @@ export const games: readonly GameCatalogItem[] = [
     icon: iconMatch3Svg,
     lightIcon: true,
     bgColor: 'linear-gradient(135deg, #ff9966 0%, #ff5e62 100%)',
-    has3d: true,
   },
   {
     id: 'brick',
@@ -116,7 +111,6 @@ export const games: readonly GameCatalogItem[] = [
     icon: iconClawSvg,
     lightIcon: true,
     bgColor: 'linear-gradient(135deg, #f66d9b 0%, #c2429c 100%)',
-    has3d: true,
   },
   {
     id: 'doudizhu',

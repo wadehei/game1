@@ -1,4 +1,8 @@
 import type { Router } from 'vue-router';
+import { game3dRouteName, gameRouteName, has3dVersion } from './games3d';
+
+// gameRouteName 的定义在 games3d（和 3D 路由名的规则放在一起）；这里转出，调用方照旧从本模块取
+export { gameRouteName };
 
 /**
  * 页面 chunk 预取
@@ -83,33 +87,18 @@ export function prefetchRoute(name: string, options: { force?: boolean } = {}): 
     });
 }
 
-/** 游戏 id → 路由 name（目录 id 首字母大写即路由名，如 match3 → Match3） */
-export function gameRouteName(gameId: string): string {
-  return gameId.charAt(0).toUpperCase() + gameId.slice(1);
-}
-
 /** 预取某个游戏的页面 chunk（手指按下/悬停即调用） */
 export function prefetchGame(gameId: string): void {
   prefetchRoute(gameRouteName(gameId), { force: true });
 }
 
-/** 有 3D 版的游戏 → 3D 路由 name（与 router/index.ts 保持一致） */
-const ROUTE_3D: Record<string, string> = {
-  memory: 'Memory3D',
-  mole: 'Mole3D',
-  simon: 'Simon3D',
-  match3: 'Match33D',
-  claw: 'Claw3D',
-  doudizhu: 'Doudizhu3D',
-};
-
 /**
  * 预取 3D 版页面（连带 three-vendor）。
  * 3D 首次进入要下 ~520KB JS，等 click 才开始太晚；手指一按下就拉。
+ * 哪些游戏有 3D 版见 utils/games3d。
  */
 export function prefetch3d(gameId: string): void {
-  const name = ROUTE_3D[gameId];
-  if (name) prefetchRoute(name, { force: true });
+  if (has3dVersion(gameId)) prefetchRoute(game3dRouteName(gameId), { force: true });
 }
 
 /** 浏览器空闲时批量预取，最多 MAX_IDLE_PREFETCH 个 */

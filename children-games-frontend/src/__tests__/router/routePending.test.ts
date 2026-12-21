@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import { RouterView, type RouteLocationNormalized, type Router } from 'vue-router';
 import { SINGLE_PLAYER_GAMES } from '@children-games/shared';
+import { DEV_ONLY_3D_PROTOTYPES, GAMES_3D, has3dVersion } from '@/utils/games3d';
 
 /** 冷启动集成用：把记忆翻牌页面换成可以手动放行的假组件 */
 const memoryPage = vi.hoisted(() => {
@@ -165,12 +166,13 @@ describe('describeTarget：目标地址 → 显示标题', () => {
     }
   });
 
-  it('3D 变体在游戏名后加「3D」', async () => {
-    const { describeTarget } = await load();
+  it('有 3D 版的游戏，变体在游戏名后加「3D」', async () => {
+    const { describeTarget, DEFAULT_ROUTE_TITLE } = await load();
     expect(describeTarget('/memory-3d')).toBe('记忆翻牌 3D');
     expect(describeTarget('/mole-3d')).toBe('打地鼠 3D');
     expect(describeTarget('/match3-3d')).toBe('消消乐 3D');
-    expect(describeTarget('/doudizhu-3d')).toBe('斗地主 3D');
+    // 斗地主 3D 只是开发环境里的牌桌原型，不是对用户开放的游戏：不冒充游戏标题
+    expect(describeTarget('/doudizhu-3d')).toBe(DEFAULT_ROUTE_TITLE);
   });
 
   it('含查询串的地址同样能识别；结尾多斜杠按未知地址处理', async () => {
@@ -232,23 +234,25 @@ describe('与真实路由表配合', () => {
         titles.find((t) => t.name === game.id[0].toUpperCase() + game.id.slice(1))?.title
       ).toBe(game.title);
     }
-    // 6 个 3D 变体
+    // 3D 变体路由：对用户开放的 5 款 + 只在开发环境注册的原型（名单见 utils/games3d）
     const threeD = titles.filter((t) => t.path.endsWith('-3d'));
-    expect(threeD.map((t) => t.path).sort()).toEqual(
-      ['/claw-3d', '/doudizhu-3d', '/match3-3d', '/memory-3d', '/mole-3d', '/simon-3d'].sort()
+    const expected3d = [...GAMES_3D, ...(import.meta.env.DEV ? DEV_ONLY_3D_PROTOTYPES : [])].map(
+      (id) => `/${id}-3d`
     );
+    expect(threeD.map((t) => t.path).sort()).toEqual(expected3d.sort());
     for (const t of threeD) {
-      expect(t.title.endsWith(' 3D'), t.path).toBe(true);
-      expect(t.title).not.toBe(DEFAULT_ROUTE_TITLE);
+      const game = SINGLE_PLAYER_GAMES.find((g) => `/${g.id}-3d` === t.path);
+      if (game && has3dVersion(game.id)) {
+        expect(t.title, t.path).toBe(`${game.title} 3D`);
+      } else {
+        // 原型路由不是游戏，标题回落到通用标题
+        expect(t.title, t.path).toBe(DEFAULT_ROUTE_TITLE);
+      }
     }
     // 没有 3D 路由的游戏，拼出来的 -3d 地址是未知地址
     for (const game of SINGLE_PLAYER_GAMES) {
-      const has3dRoute = threeD.some((t) => t.path === `/${game.id}-3d`);
-      const title = describeTarget(`/${game.id}-3d`);
-      if (has3dRoute) {
-        expect(title).toBe(`${game.title} 3D`);
-      } else {
-        expect(title, `${game.id}-3d`).toBe(DEFAULT_ROUTE_TITLE);
+      if (!has3dVersion(game.id)) {
+        expect(describeTarget(`/${game.id}-3d`), `${game.id}-3d`).toBe(DEFAULT_ROUTE_TITLE);
       }
     }
     // 非游戏路由不冒充游戏
