@@ -24,34 +24,46 @@
         <div class="mole-board3d">
           <div v-for="(hole, index) in holes" :key="index" class="hole">
             <div class="hole-rim" aria-hidden="true"></div>
+            <!-- 活动井用 clip-path 裁剪，不能用 overflow:hidden：
+                 3D 上下文（preserve-3d + 旋转的草坪）里被 overflow 裁剪的后代，Chromium 的命中测试几何是错的——
+                 地鼠画在洞里却点不到（真机 GPU 路径下完全没有可点区域）。详见 .well 的注释 -->
             <div class="well">
               <div
                 v-if="hole.state !== 'empty'"
                 class="critter"
                 :class="[hole.kind, hole.state, { tempt: hole.kind === 'bunny' }]"
-                @pointerdown.stop.prevent="onWhack($event, index)"
               >
-                <EmojiText
-                  class="critter-face"
-                  :text="hole.kind === 'bunny' ? '🐰' : '🐹'"
-                  :variant="hole.state === 'whacked' ? 'dizzy' : undefined"
-                />
-                <span v-if="hole.state === 'whacked'" class="hammer"><EmojiText text="🔨" /></span>
-                <span v-if="hole.state === 'whacked'" class="hit-effect"
-                  ><EmojiText text="💥"
-                /></span>
+                <!-- 点击目标收窄到地鼠脸：整个 .critter 盒子有洞口高度的 1.36 倍，会伸进上一排洞里 -->
+                <!-- .critter-body 贴着地鼠脸：锤子与爆炸跟着头走（相对整个 .critter 盒子定位会飘到洞口上方一百多像素） -->
+                <div class="critter-body">
+                  <EmojiText
+                    class="critter-face"
+                    :text="hole.kind === 'bunny' ? '🐰' : '🐹'"
+                    :variant="hole.state === 'whacked' ? 'dizzy' : undefined"
+                    @pointerdown.stop.prevent="onWhack($event, index)"
+                  />
+                  <span v-if="hole.state === 'whacked'" class="hammer"
+                    ><EmojiText text="🔨"
+                  /></span>
+                  <span v-if="hole.state === 'whacked'" class="hit-effect"
+                    ><EmojiText text="💥"
+                  /></span>
+                </div>
               </div>
             </div>
           </div>
         </div>
         <div class="meadow" aria-hidden="true">
-          <EmojiText
-            v-for="(flora, i) in FLORA"
-            :key="i"
-            class="flora"
-            :text="flora.emoji"
-            :style="flora.style"
-          />
+          <div class="meadow-inner">
+            <EmojiText
+              v-for="(flora, i) in FLORA"
+              :key="i"
+              class="flora"
+              :class="{ lush: flora.lush }"
+              :text="flora.emoji"
+              :style="flora.style"
+            />
+          </div>
         </div>
         <div class="lawn-edge" aria-hidden="true"></div>
       </div>
@@ -201,8 +213,9 @@ const onWhack = (e: PointerEvent, index: number) => {
 };
 
 // 近处草地带的小花小草（纯装饰，按百分比撒在空出来的地面上，轻轻摆动）
-// 尺寸用 em：草地带在长屏上更大，花草跟着 .meadow 的字号一起放大
-const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
+// 尺寸用 em：跟随 .meadow-inner 的字号，草地带越高花草越大（近处的东西本来就该更大）
+// lush 的几株只在草地带够高（长屏）时才出现，矮草地带不拥挤，见样式里的容器查询
+const FLORA: Array<{ emoji: string; style: Record<string, string>; lush?: boolean }> = [
   { emoji: '🌼', style: { left: '5%', bottom: '26%', fontSize: '1.7em', animationDelay: '0s' } },
   { emoji: '🌷', style: { left: '18%', bottom: '60%', fontSize: '1.5em', animationDelay: '0.7s' } },
   { emoji: '🦋', style: { left: '31%', bottom: '40%', fontSize: '1.4em', animationDelay: '1.1s' } },
@@ -211,6 +224,46 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
   { emoji: '🌼', style: { left: '62%', bottom: '50%', fontSize: '1.5em', animationDelay: '1.6s' } },
   { emoji: '🌸', style: { left: '76%', bottom: '8%', fontSize: '1.7em', animationDelay: '0.9s' } },
   { emoji: '🌷', style: { left: '89%', bottom: '54%', fontSize: '1.6em', animationDelay: '1.9s' } },
+  {
+    emoji: '🌸',
+    style: { left: '10%', bottom: '74%', fontSize: '1.3em', animationDelay: '1.5s' },
+    lush: true,
+  },
+  {
+    emoji: '🌻',
+    style: { left: '24%', bottom: '20%', fontSize: '1.9em', animationDelay: '0.2s' },
+    lush: true,
+  },
+  {
+    emoji: '🌵',
+    style: { left: '43%', bottom: '62%', fontSize: '1.5em', animationDelay: '0s' },
+    lush: true,
+  },
+  {
+    emoji: '🍀',
+    style: { left: '55%', bottom: '36%', fontSize: '1.5em', animationDelay: '1.8s' },
+    lush: true,
+  },
+  {
+    emoji: '🍁',
+    style: { left: '66%', bottom: '6%', fontSize: '1.8em', animationDelay: '1.2s' },
+    lush: true,
+  },
+  {
+    emoji: '🌼',
+    style: { left: '70%', bottom: '80%', fontSize: '1.3em', animationDelay: '0.6s' },
+    lush: true,
+  },
+  {
+    emoji: '🦋',
+    style: { left: '84%', bottom: '30%', fontSize: '1.5em', animationDelay: '1.4s' },
+    lush: true,
+  },
+  {
+    emoji: '🌷',
+    style: { left: '94%', bottom: '78%', fontSize: '1.4em', animationDelay: '2.1s' },
+    lush: true,
+  },
 ];
 </script>
 
@@ -281,21 +334,31 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
 }
 
 /* ─── 3D 场景 ─────────────────────────── */
-/* 草坪占满顶栏以下的全部高度；底部留白吸收透视带来的近端放大 */
+/* 草坪占满顶栏以下的全部高度。场景与草坪各是一层尺寸容器：
+   - 草坪的宽、高按场景的 cqw/cqh 反推（宽屏最宽 460px；高度里预留透视放大与土沿）
+   - 洞口的行高、行距按草坪自己的 cqw/cqh 反推
+   九个洞在任何屏幕比例下都完整落在屏内（宽屏不再撑满整行，横屏不再裁掉下两排） */
 .scene {
   flex: 1;
   min-height: 0;
+  container: scene / size;
   perspective: 1800px;
   perspective-origin: 50% 0%;
   display: flex;
   justify-content: center;
-  padding-bottom: 26px;
 }
 
 .lawn {
+  /* 草坪布局高：草坪以远端为轴立起 12°，近端被透视放大约 7.5%，再留 20px 给底部土沿，
+     这样整块草坪（含土沿）刚好收在场景内，底边不再被屏幕裁掉 */
+  --fit-h: calc((100cqh - 20px) / 1.075);
+  /* 宽度：三排洞（1.22 倍行高）+ 内边距 + 至少 64px 草地带能放进 --fit-h 时的最大宽度 */
+  --lawn-w: min(100cqw, 460px, calc((var(--fit-h) - 75px) / 1.22));
   position: relative;
-  flex: 1;
-  width: min(94vw, 460px);
+  flex: 0 1 auto;
+  width: var(--lawn-w);
+  height: var(--fit-h);
+  container: lawn / size;
   display: flex;
   flex-direction: column;
   padding: 46px 12px 18px;
@@ -367,9 +430,21 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
 }
 
 .mole-board3d {
+  /* 以下 cqw/cqh 都是草坪的内容盒：扣过内边距，直接按三等分算 */
+  --gap: 12px;
+  /* 列宽 = （草坪内容宽 − 两道列间距）÷ 3 */
+  --col: calc((100cqw - 2 * var(--gap)) / 3);
+  /* 行高：矮屏取 1.22 倍列宽；长屏按「草地带只留 150px」反推，最多拉到 1.36 倍 */
+  --row: clamp(
+    calc(var(--col) * 1.22),
+    calc((100cqh - 156px - 2 * var(--gap)) / 3),
+    calc(var(--col) * 1.36)
+  );
+  /* 行高到了上限还剩的高度交给行距（列间距~34px），网格整体更舒展 */
+  --row-gap: clamp(var(--gap), calc((100cqh - 156px - 3 * var(--row)) / 2), 34px);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: var(--row-gap) var(--gap);
 }
 
 /* 近处草地带：吃掉洞口下方多出来的地面，撒几株小花 */
@@ -377,9 +452,16 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
   flex: 1;
   min-height: 20px;
   position: relative;
-  font-size: clamp(15px, 3.2vh, 26px);
   margin-top: 6px;
+  container: meadow / size;
   background: radial-gradient(ellipse at 50% 100%, rgba(255, 255, 160, 0.2) 0%, transparent 70%);
+}
+
+/* 花草字号跟随草地带自身的高度：长屏上草地带更高，花草同步变大 */
+.meadow-inner {
+  position: absolute;
+  inset: 0;
+  font-size: clamp(17px, 17cqh, 34px);
 }
 
 .flora {
@@ -388,6 +470,17 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
   transform-origin: 50% 100%;
   animation: floraSway 3.2s ease-in-out infinite;
   filter: drop-shadow(0 2px 2px rgba(20, 50, 10, 0.3));
+}
+
+/* 第二批花草只在草地带够高时出现（矮草地带保持清爽） */
+.flora.lush {
+  display: none;
+}
+
+@container meadow (min-height: 140px) {
+  .flora.lush {
+    display: block;
+  }
 }
 
 @keyframes floraSway {
@@ -403,8 +496,8 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
 /* ─── 立体洞口 ─────────────────────────── */
 .hole {
   position: relative;
-  /* 略高于宽：立起的草坪上看着仍是圆洞，同时把三排洞口铺开占满高度 */
-  aspect-ratio: 1 / 1.22;
+  /* 高度由 .lawn 上的 --row 给（矮屏略高于宽：立起的草坪上看着仍是圆洞；长屏再拉长铺开） */
+  height: var(--row);
   /* 容器查询单位：地鼠插画尺寸跟随洞口宽度 */
   container-type: inline-size;
 }
@@ -437,19 +530,22 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
   box-shadow: inset 0 6px 12px rgba(0, 0, 0, 0.6);
 }
 
-/* 地鼠活动井：只允许地鼠出现在洞口中心线以上，钻出时被井口裁剪 */
+/* 地鼠活动井：只允许地鼠出现在洞口中心线以上，钻出时被井口裁剪。
+   裁剪必须用 clip-path 而不是 overflow:hidden——草坪是 preserve-3d 的 3D 上下文，
+   Chromium 对其中被 overflow 裁剪的后代做命中测试时几何算错（地鼠画在洞里、可点区域却跑到别处，
+   GPU 路径下干脆没有可点区域）。clip-path 的命中测试是对的，两种渲染路径都验证过 */
 .well {
   position: absolute;
   bottom: 50%;
   left: 13%;
   right: 13%;
   top: -105%;
-  overflow: hidden;
+  clip-path: inset(0);
   pointer-events: none;
 }
 
 .critter {
-  pointer-events: auto;
+  pointer-events: none;
   position: absolute;
   bottom: 0;
   left: 50%;
@@ -459,9 +555,6 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 
 /* 地鼠冒头：带一点向后仰的立体感 */
@@ -499,6 +592,14 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
   animation: temptWiggle 0.8s ease-in-out infinite;
 }
 
+/* 贴着地鼠脸的一层：锤子、爆炸以它为定位基准 */
+.critter-body {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
 .critter-face {
   position: relative;
   z-index: 1;
@@ -506,6 +607,11 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
   font-size: 76cqw;
   line-height: 1;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+  /* 点击目标 = 地鼠脸本身（.critter 盒子不接事件） */
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* 敲击锤子：从右上抡下来 */
@@ -564,16 +670,17 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
 }
 
 @media (max-width: 480px) {
-  .mole-board3d {
-    gap: 10px;
+  .lawn {
+    --lawn-w: min(100cqw, 460px, calc((var(--fit-h) - 99px) / 1.22));
+    padding: 42px 10px 16px;
   }
 
-  .lawn {
-    padding: 42px 10px 16px;
+  .mole-board3d {
+    --gap: 10px;
   }
 }
 
-/* 很矮的窗口（横屏/桌面小窗）：收掉栅栏与草地装饰，洞口回正，保证三排都在屏内 */
+/* 很矮的窗口（横屏/桌面小窗）：收掉栅栏与草地装饰，草坪收成一块方块，保证三排都在屏内 */
 @media (max-height: 560px) {
   .fence,
   .meadow {
@@ -581,11 +688,16 @@ const FLORA: Array<{ emoji: string; style: Record<string, string> }> = [
   }
 
   .lawn {
-    padding: 14px 10px;
+    /* 方块草坪：高 = 场景高 − 土沿；宽按「网格正好填满内容高」反推 */
+    --fit-h: calc(100cqh - 16px);
+    --lawn-w: min(100cqw, calc(100cqh - 20px));
+    padding: 12px 10px;
   }
 
-  .hole {
-    aspect-ratio: 1;
+  .mole-board3d {
+    --gap: 10px;
+    --row: var(--col);
+    --row-gap: var(--gap);
   }
 }
 </style>

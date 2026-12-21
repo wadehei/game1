@@ -46,15 +46,25 @@
         </div>
       </div>
 
-      <div class="deck">
+      <!-- 指针事件接在没做变换的 .deck 上，按下时按各按键投影到屏幕上的盒子判定按的是哪一枚。
+           面板是三层 preserve-3d 嵌套，Chromium 对其中后代的命中测试不稳：上排两枚键整片点不到、
+           下排呈条纹状丢点，真机上点了没反应。不能把事件直接绑在 .key3d 上 -->
+      <div ref="deckRef" class="deck" @pointerdown.stop.prevent="onDeckPointerDown">
         <div class="console3d">
           <div class="console-panel">
             <div
               v-for="pad in PADS"
               :key="pad.id"
+              :data-pad="pad.id"
               class="key3d"
-              :class="[pad.color, { lit: litPad === pad.id, wrong: wrongPad === pad.id }]"
-              @pointerdown.stop.prevent="tapPad(pad.id)"
+              :class="[
+                pad.color,
+                {
+                  lit: litPad === pad.id,
+                  wrong: wrongPad === pad.id,
+                  pressed: pressedPad === pad.id,
+                },
+              ]"
             >
               <span class="icon-shadow" aria-hidden="true"></span>
               <EmojiText class="key-icon" :text="pad.emoji" />
@@ -108,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import GameHeader from '@/components/GameHeader.vue';
 import ResultModal from '@/components/ResultModal.vue';
@@ -152,6 +163,34 @@ const {
 const quitGame = () => {
   router.back();
 };
+
+// ── 按键命中：见模板里 .deck 的注释 ──
+const deckRef = ref<HTMLElement | null>(null);
+const pressedPad = ref<number | null>(null);
+let pressTimer: ReturnType<typeof setTimeout> | null = null;
+
+const onDeckPointerDown = (e: PointerEvent) => {
+  const keys = Array.from(deckRef.value?.querySelectorAll<HTMLElement>('.key3d') ?? []);
+  for (const key of keys) {
+    const r = key.getBoundingClientRect();
+    const inside =
+      e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!inside) continue;
+    const id = Number(key.dataset.pad);
+    // 按下下沉的反馈由自己管：:active 要靠浏览器命中到键本身，这里命中不稳
+    pressedPad.value = id;
+    if (pressTimer) clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      pressedPad.value = null;
+    }, 150);
+    tapPad(id);
+    return;
+  }
+};
+
+onUnmounted(() => {
+  if (pressTimer) clearTimeout(pressTimer);
+});
 
 // 每日挑战：进入页面瞬间读一次（挑战局固定第 1 关 + 规则覆盖）
 const { isDaily, dailyGoal } = useDailyGoal('simon');
@@ -351,6 +390,11 @@ const go2d = () => {
   display: flex;
   justify-content: center;
   align-items: center;
+  /* 指针事件接在这一层（见模板注释） */
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .console3d {
@@ -455,8 +499,9 @@ const go2d = () => {
   transition: opacity 0.14s ease;
 }
 
-/* 按下：键帽下沉 */
-.key3d:active {
+/* 按下：键帽下沉（真实按下走 .pressed，见 .deck 的指针处理；:active 留给键盘等直接命中键的情况） */
+.key3d:active,
+.key3d.pressed {
   transform: translateY(8px);
   box-shadow:
     0 0 0 var(--key-side),

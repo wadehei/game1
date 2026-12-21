@@ -15,8 +15,11 @@
       </template>
     </GameHeader>
 
-    <!-- 3D 场景：卡牌摆在微倾的桌面上 -->
-    <div class="scene">
+    <!-- 3D 场景：卡牌摆在微倾的桌面上。
+         点击接在没做变换的 .scene 上、按每张卡投影到屏幕上的盒子判命中：
+         牌桌是 preserve-3d 斜面，Chromium 在透视 3D 上下文里对卡牌的命中测试不稳——
+         近端一排卡片上有整条横带被牌桌「盖住」点不到，真机上点卡片边缘会没反应 -->
+    <div ref="sceneRef" class="scene" @click="onSceneClick">
       <div class="table-top"></div>
       <div
         class="board3d"
@@ -29,9 +32,9 @@
           v-for="(card, index) in cards"
           :key="index"
           class="card3d"
+          :data-card="index"
           :class="{ flipped: card.flipped || card.matched, matched: card.matched }"
           :style="{ animationDelay: `${index * 0.05}s` }"
-          @click="flipCard(index)"
         >
           <div class="card-body">
             <div class="card-face card-front">
@@ -96,7 +99,7 @@ import PauseMenu from '@/components/PauseMenu.vue';
 import EmojiText from '@/components/EmojiText.vue';
 import { useMemoryGame } from './useMemoryGame';
 import { getAnimalImage } from './animalImages';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { setGameMode } from '@/utils/modePreference';
 import { useDailyGoal } from '@/composables/useDailyGoal';
 
@@ -134,6 +137,26 @@ const {
 
 const quitGame = () => {
   router.back();
+};
+
+// ── 卡牌命中：见模板里 .scene 的注释 ──
+const sceneRef = ref<HTMLElement | null>(null);
+
+const onSceneClick = (e: MouseEvent) => {
+  const cardEls = Array.from(sceneRef.value?.querySelectorAll<HTMLElement>('.card3d') ?? []);
+  // 先按坐标找：坐标对应的就是孩子眼里的那张卡，不受浏览器 3D 命中测试影响
+  for (const el of cardEls) {
+    const r = el.getBoundingClientRect();
+    const inside =
+      e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (inside) {
+      flipCard(Number(el.dataset.card));
+      return;
+    }
+  }
+  // 坐标不在任何卡上（比如测试里不带坐标的合成事件）：退回到事件目标所在的卡
+  const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('.card3d');
+  if (target?.dataset.card != null) flipCard(Number(target.dataset.card));
 };
 
 // 差一点：时间用完时告诉孩子还剩几对没配上（比「时间到」更有方向）

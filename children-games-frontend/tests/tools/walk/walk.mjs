@@ -7,7 +7,8 @@
 //   BASE=http://localhost:8080   API=http://localhost:3002   UID=1（本地 testLogin 的角色 id）
 //   WIDTH=390 HEIGHT=844 DPR=2   AFTER=2500（点开始后首张的等待 ms）
 //   FRAMES=3 STEP=700            开局后再连拍 N 张
-//   WHACK=.critter.up SNAP=110   等到该选择器出现就点一下，SNAP ms 后抓拍反馈动效
+//   WHACK=".critter.up .critter-face" SNAP=110   等到该选择器出现就点一下，SNAP ms 后抓拍反馈动效
+//                                （mole-3d 的点击目标是地鼠脸，.critter 盒子本身不接事件）
 //   SNAPWHEN=.key3d.lit          等到该选择器出现就立刻截图（抓点亮/消除这类转瞬状态），SNAPWAIT=超时 ms
 //                                SNAPSETTLE=260 表示出现后再等这么多 ms 才拍（抓过渡走完后的稳定态）
 //   MOCK=1                       所有 /api/ 请求用替身（对生产走查必带：生产关闭了 testLogin）

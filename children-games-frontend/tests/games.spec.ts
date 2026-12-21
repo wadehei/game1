@@ -87,16 +87,119 @@ test.describe('儿童游戏乐园 - 全游戏测试', () => {
       await expect(page.locator('text=关卡')).toBeVisible();
     });
 
+    test('memory-3d 每张卡上下各处真实点击都能翻开（3D 牌桌上的卡不能靠浏览器自己的命中）', async ({
+      page,
+    }) => {
+      // 回归背景：牌桌是 preserve-3d 斜面，Chromium 在透视 3D 上下文里对卡牌的命中测试不稳——
+      // 近端一排卡片上有整条横带被牌桌「盖住」点不到。旧用例只数卡片从不点击。
+      // 这条把每张卡在 4 个高度上各点一次
+      await page.goto('/#/memory-3d');
+      await waitForGameInit(page);
+      const cards = page.locator('.card3d');
+      const count = await cards.count();
+      // 单独翻开的一张牌要再翻第二张才结算：每次都翻一张图案不同的牌，保证配不上、能反复测
+      const faces = await cards.evaluateAll((els) =>
+        els.map((el) => el.querySelector('.card-image')?.getAttribute('src') ?? '')
+      );
+      const settle = () =>
+        page
+          .waitForFunction(
+            () => !document.querySelector('.card3d.flipped:not(.matched)'),
+            undefined,
+            { timeout: 5000 }
+          )
+          .catch(() => undefined);
+
+      for (let i = 0; i < count; i += 1) {
+        const partner = faces.findIndex((src, j) => j !== i && src !== faces[i]);
+        for (const fy of [0.1, 0.4, 0.6, 0.9]) {
+          await settle();
+          const box = await cards.nth(i).boundingBox();
+          if (!box) throw new Error(`卡片 #${i} 没有盒子`);
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height * fy);
+          await expect(cards.nth(i)).toHaveClass(/flipped/, { timeout: 1000 });
+          // 翻一张不同的牌把这一对结算掉（没配上会自动盖回）
+          if (partner >= 0) await cards.nth(partner).click();
+        }
+      }
+      await settle();
+    });
+
     test('mole-3d 场景渲染出 9 个立体洞口', async ({ page }) => {
       await page.goto('/#/mole-3d');
       await waitForGameInit(page);
       expect(await page.locator('.hole').count()).toBe(9);
     });
 
+    test('mole-3d 真实点击地鼠脸能命中（地鼠画在哪儿，可点区域就得在哪儿）', async ({ page }) => {
+      // 回归背景：草坪是 preserve-3d 的 3D 上下文，活动井曾用 overflow:hidden 裁剪——Chromium 对这种
+      // 后代的命中测试几何是错的，地鼠画在洞里却点不到（真机 GPU 路径下完全没有可点区域），
+      // 而旧用例只数洞口、从不点击。这条用真实指针点击守住它
+      await page.goto('/#/mole-3d');
+      await waitForGameInit(page);
+
+      // 冒头与缩回之间有竞态：点到刚好缩回的地鼠不算，多试几次，命中一次即可
+      let whacked = 0;
+      for (let attempt = 0; attempt < 6 && whacked === 0; attempt += 1) {
+        const face = page.locator('.critter.up:not(.whacked) .critter-face').first();
+        await face.waitFor({ state: 'visible', timeout: 8000 });
+        await page.waitForTimeout(260); // 等冒头动画走完
+        const box = await face.boundingBox();
+        if (!box) continue;
+        // 盒子 45% 高度：洞口中线以上、地鼠头所在的位置
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.45);
+        whacked = await page.locator('.critter.whacked').count();
+        await page.waitForTimeout(500);
+      }
+      expect(whacked).toBeGreaterThan(0);
+    });
+
     test('simon-3d 场景渲染出 4 枚立体按键', async ({ page }) => {
       await page.goto('/#/simon-3d');
       await waitForGameInit(page);
       expect(await page.locator('.key3d').count()).toBe(4);
+    });
+
+    test('simon-3d 四枚按键真实点击都能按到（3D 面板里的按键不能靠浏览器自己的命中）', async ({
+      page,
+    }) => {
+      // 回归背景：面板是三层 preserve-3d 嵌套，Chromium 对其中后代的命中测试不稳——上排两枚键整片
+      // 点不到、下排呈条纹状丢点，真机上点了没反应；旧用例只数按键从不点击。
+      // 这条按真实流程把四枚键各点一次
+      await page.goto('/#/simon-3d');
+      await waitForGameInit(page);
+      const COLORS = ['red', 'yellow', 'teal', 'green'];
+      const status = async () => (await page.locator('.status-text').textContent()) ?? '';
+
+      // 「仔细听」阶段第一个点亮的键就是本轮要按的第一枚：点对不扣心，后面三次错点才有余量
+      await expect.poll(async () => /仔细听/.test(await status()), { timeout: 15000 }).toBe(true);
+      let correct = -1;
+      for (let i = 0; i < 200 && correct < 0; i += 1) {
+        const lit = await page.locator('.key3d.lit').first().getAttribute('class');
+        if (lit) correct = COLORS.findIndex((c) => lit.includes(c));
+        else await page.waitForTimeout(25);
+      }
+      expect(correct).toBeGreaterThanOrEqual(0);
+
+      // 位置轮换覆盖键面四角
+      const spots = [
+        [0.5, 0.5],
+        [0.2, 0.2],
+        [0.8, 0.8],
+        [0.8, 0.2],
+      ];
+      const order = [correct, ...[0, 1, 2, 3].filter((i) => i !== correct)];
+      for (const [n, idx] of order.entries()) {
+        await expect.poll(async () => /轮到你/.test(await status()), { timeout: 15000 }).toBe(true);
+        const box = await page.locator(`.key3d.${COLORS[idx]}`).boundingBox();
+        if (!box) throw new Error(`按键 ${COLORS[idx]} 没有盒子`);
+        const [fx, fy] = spots[n];
+        await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+        // 点到了就会立刻点亮（点错的同时标 wrong）
+        await expect(page.locator(`.key3d.${COLORS[idx]}`)).toHaveClass(/lit|wrong/, {
+          timeout: 1000,
+        });
+      }
     });
 
     test('游戏内 2D/3D 一键互切', async ({ page }) => {

@@ -203,7 +203,14 @@ onUnmounted(() => {
 .match3d-game {
   height: 100vh;
   height: 100dvh;
-  background: linear-gradient(180deg, #fdf6ec 0%, #f9ecd9 100%);
+  /* 奶糖色渐变 + 几团彩色光斑：与 2D 版同一张底、铺满整页——
+     方形的盘在竖屏里吃不满高度，棋盘上下的留白要有内容，不能是一张悬浮小卡片四周的死白 */
+  background:
+    radial-gradient(circle at 10% 46%, rgba(255, 179, 71, 0.2) 0 42px, transparent 43px),
+    radial-gradient(circle at 92% 44%, rgba(255, 122, 138, 0.16) 0 36px, transparent 37px),
+    radial-gradient(circle at 14% 90%, rgba(56, 198, 192, 0.16) 0 40px, transparent 41px),
+    radial-gradient(circle at 88% 92%, rgba(91, 157, 255, 0.16) 0 48px, transparent 49px),
+    linear-gradient(180deg, #fdf6ec 0%, #f9ecd9 100%);
   display: flex;
   flex-direction: column;
   padding: calc(10px + var(--sat, 0px)) 12px calc(12px + var(--sab, 0px));
@@ -334,36 +341,19 @@ onUnmounted(() => {
   }
 }
 
-/* 舞台：吃掉剩余高度并让场景面板垂直居中（方形的盘在竖屏里天然吃不满高度，留白要均分到上下） */
+/* 舞台：吃掉剩余高度，3D 场景铺满整个舞台（画布透明，透出页面底的奶糖色光斑）；
+   棋盘居中、大小与俯角由渲染层按容器宽高比算 */
 .m3-stage {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
 }
 
-/* 3D 场景面板：高度跟着棋盘投影的天然比例走；画布透明，透出这层奶糖色底纹 */
 .scene3d {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  aspect-ratio: 1 / 1.06;
-  max-height: 100%;
-  min-height: 240px;
-  border-radius: 16px;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 12% 14%, rgba(255, 179, 71, 0.22) 0 46px, transparent 47px),
-    radial-gradient(circle at 88% 22%, rgba(255, 122, 138, 0.18) 0 38px, transparent 39px),
-    radial-gradient(circle at 16% 84%, rgba(56, 198, 192, 0.18) 0 40px, transparent 41px),
-    radial-gradient(circle at 86% 86%, rgba(91, 157, 255, 0.18) 0 52px, transparent 53px),
-    radial-gradient(
-      circle at 50% 52%,
-      rgba(255, 255, 255, 0.9) 0 34%,
-      rgba(255, 250, 240, 0.5) 62%,
-      transparent 78%
-    ),
-    linear-gradient(180deg, #fff6e6 0%, #fbe6c8 100%);
-  box-shadow: 0 4px 14px rgba(107, 79, 42, 0.14);
 }
 
 .scene3d :deep(canvas) {

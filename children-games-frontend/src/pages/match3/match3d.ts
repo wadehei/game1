@@ -3,7 +3,8 @@
  * 方块按 cell.id 复用（对象池）；低多边形纯色；pixelRatio ≤ 1.5
  * 视觉约定：kind → 颜色 + 形状 + 顶面图案三重区分；图案与 2D 版用同一套插画，
  * 孩子在 2D / 3D 之间切换时认得出是同一种方块。
- * 相机距离按容器宽高比算到「整盘刚好入镜」——竖屏容器窄，写死距离会把左右两列裁掉。
+ * 相机距离按容器宽高比算到「整盘刚好入镜」——竖屏容器窄，写死距离会把左右两列裁掉；
+ * 俯角随容器的「竖」程度自适应，场景铺满舞台后盘面在纵向尽量多占高度。
  */
 import { threeRuntime, type ThreeRuntime } from '@/utils/threeRuntime';
 
@@ -58,17 +59,31 @@ const buildGeometry = (THREE: THREE, shape: number): import('three').BufferGeome
   return new THREE.CylinderGeometry(0.46, 0.46, 0.52, 20);
 };
 
-// 相机：俯角固定，距离随容器宽高比变化
+// 相机：距离随容器宽高比算到「整盘刚好入镜」；俯角随容器的「竖」程度在 42°~56° 间自适应——
+// 方盘在竖屏里只受宽度约束，加大俯角能让盘面在纵向多占近两成高度；
+// 近方形与横屏容器仍用 42°（斜看立体感最强，横屏下也更省高度）
 const CAM_FOV = 46;
 const CAM_ELEVATION = 42;
+const CAM_ELEVATION_TALL = 56;
+// 容器宽高比降到这个值（约手机竖屏的舞台）就用满俯角
+const CAM_TALL_ASPECT = 0.55;
 const CAM_TARGET = { x: 0, y: 0, z: 0.2 };
-// 必须完整入镜的范围：托盘外沿再留一点余量
+// 托盘边沿的半宽（底座 9.3 的一半）
+const RIM_HALF = 4.65;
+// 必须完整入镜的范围：托盘边沿再留一点余量，盘尽量占满容器宽
 const FIT_BOX = {
-  x: (COLS * CELL) / 2 + 1.0,
+  x: RIM_HALF + 0.12,
   yMin: -0.9,
   yMax: 1.2,
-  z: (ROWS * CELL) / 2 + 1.0,
+  z: RIM_HALF + 0.12,
 };
+
+/** 俯角（弧度）：容器越竖视线越陡 */
+function cameraElevation(THREE: THREE, aspect: number): number {
+  const tallness = Math.min(1, Math.max(0, (1 - aspect) / (1 - CAM_TALL_ASPECT)));
+  const degrees = CAM_ELEVATION + (CAM_ELEVATION_TALL - CAM_ELEVATION) * tallness;
+  return THREE.MathUtils.degToRad(degrees);
+}
 
 export class Match3Board3D {
   private scene: import('three').Scene;
@@ -82,6 +97,7 @@ export class Match3Board3D {
   private animationFrameId: number | null = null;
   private boundHandleResize: () => void;
   private boundPointerDown: (e: PointerEvent) => void;
+  private resizeObserver: ResizeObserver | null = null;
 
   private cellGroup: import('three').Group;
   private cellMeshes = new Map<number, import('three').Mesh>();
@@ -119,7 +135,7 @@ export class Match3Board3D {
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.container.appendChild(this.renderer.domElement);
 
@@ -135,19 +151,24 @@ export class Match3Board3D {
 
     this.boundHandleResize = this.handleResize.bind(this);
     window.addEventListener('resize', this.boundHandleResize);
+    // 容器自身尺寸变化（横竖屏切换、首帧还是 0×0 之后才有尺寸）也要重新取景
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(this.boundHandleResize);
+      this.resizeObserver.observe(this.container);
+    }
 
     this.boundPointerDown = this.handlePointerDown.bind(this);
     this.renderer.domElement.addEventListener('pointerdown', this.boundPointerDown);
   }
 
-  /** 相机距离随容器宽高比重算：整盘刚好入镜，不会被容器边裁掉 */
+  /** 相机随容器宽高比重算：整盘刚好入镜不被裁掉，越竖的容器俯角越大 */
   private fitCamera(): void {
     const THREE = this.THREE;
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     this.camera.aspect = width > 0 && height > 0 ? width / height : 1;
 
-    const elev = THREE.MathUtils.degToRad(CAM_ELEVATION);
+    const elev = cameraElevation(THREE, this.camera.aspect);
     // 从注视点指向相机的方向
     const back = new THREE.Vector3(0, Math.sin(elev), Math.cos(elev));
     const target = new THREE.Vector3(CAM_TARGET.x, CAM_TARGET.y, CAM_TARGET.z);
@@ -453,6 +474,8 @@ export class Match3Board3D {
 
   dispose(): void {
     this.stopRenderLoop();
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     window.removeEventListener('resize', this.boundHandleResize);
     this.renderer.domElement.removeEventListener('pointerdown', this.boundPointerDown);
     this.scene.traverse((object) => {
